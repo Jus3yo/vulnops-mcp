@@ -1,0 +1,14 @@
+{
+  "properties": {
+    "ipConfigurations": [
+      {
+        "properties": {
+          "privateIPAddress": "10.0.0.4",
+          "publicIPAddress": {
+            "id": "x"
+          }
+        }
+      }
+    ]
+  }
+}

@@ -160,7 +160,8 @@ Naming: `<service>_<verb>_<noun>`, snake_case. **R** = read, **W** = write (gate
 |---|---|---|
 | `azure_list_vms` | R | VMs in allowed resource groups: name, OS, size, power state, private IP, `honeypot` flag. |
 | `azure_get_vm` | R | Details for one VM, including OS image and extensions. |
-| `azure_get_update_assessment` | R | Trigger or read Azure Update Manager assessment: missing patches by classification. |
+| `azure_get_update_assessment` | R | Read the latest stored Azure Update Manager assessment (via Azure Resource Graph): missing patches by classification, most urgent first. |
+| `azure_run_update_assessment` | W | Trigger a fresh Update Manager assessment on a VM. Runs on the VM, so it needs approval. |
 | `azure_install_updates` | W | Install patches by classification or KB, with reboot policy. Long-running; returns an operation ID. |
 | `azure_run_remediation_script` | W | Run an allow-listed script from `scripts/remediation/` via Run Command. |
 | `azure_snapshot_os_disk` | W | Snapshot the OS disk before a change. |

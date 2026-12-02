@@ -39,7 +39,52 @@ uv run vulnops-mcp --whoami
 uv run vulnops-mcp
 ```
 
-## Claude Desktop config
+## Quick start (macOS)
+
+```bash
+# 1. Prerequisites: Homebrew, then Python, uv, Azure CLI, git
+brew install python@3.12 uv azure-cli git
+
+# 2. Get the code and install
+git clone https://github.com/Jus3yo/vulnops-mcp.git ~/vulnops-mcp
+cd ~/vulnops-mcp
+uv sync
+
+# 3. Configure (.env is never committed; copy your values over from your old machine)
+cp .env.example .env
+open -e .env
+
+# 4. Sign in and check every service
+az login
+uv run vulnops-mcp --whoami
+```
+
+## Claude Desktop config (macOS)
+
+Find the full paths first, because Claude Desktop starts with a minimal `PATH` and won't find `uv` or `az` on its own:
+
+```bash
+which uv    # e.g. /opt/homebrew/bin/uv
+which az    # e.g. /opt/homebrew/bin/az
+```
+
+Then edit `~/Library/Application Support/Claude/claude_desktop_config.json` (Claude Desktop → Settings → Developer → Edit Config):
+
+```json
+{
+  "mcpServers": {
+    "vulnops": {
+      "command": "/opt/homebrew/bin/uv",
+      "args": ["--directory", "/Users/<you>/vulnops-mcp", "run", "vulnops-mcp"],
+      "env": { "PATH": "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin" }
+    }
+  }
+}
+```
+
+The `PATH` entry lets the server find `az`, which it needs for your login. Quit Claude Desktop fully (⌘Q), reopen it, and ask: *"Run vulnops_whoami"*. Every service should show `ok`. Server logs are in `~/Library/Logs/Claude/mcp-server-vulnops.log`.
+
+## Claude Desktop config (Windows)
 
 Add to `%APPDATA%\Claude\claude_desktop_config.json`:
 

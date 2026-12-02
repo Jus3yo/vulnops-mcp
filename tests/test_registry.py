@@ -60,3 +60,36 @@ async def test_read_tools_are_audited(settings: Settings) -> None:
     await build_server(settings).call_tool("vulnops_server_info", {})
     log = Path(settings.vulnops_audit_log)
     assert json.loads(log.read_text().splitlines()[0])["tool"] == "vulnops_server_info"
+
+
+def test_format_error_variants() -> None:
+    from vulnops_mcp.errors import AuthError, UpstreamError
+    from vulnops_mcp.tools.registry import format_error
+
+    msg = format_error(AuthError("expired", status_code=401, code="InvalidToken", service="arm"))
+    assert msg.startswith("AuthError [arm] HTTP 401 InvalidToken: expired Hint: Run `az login`")
+    assert format_error(UpstreamError("boom")) == "UpstreamError: boom"
+    assert format_error(ValueError("bad")) == "ValueError: bad"
+
+
+async def test_sync_tool_errors_become_tool_errors(settings: Settings, tmp_path: Path) -> None:
+    import pytest
+    from mcp.server.mcpserver.exceptions import ToolError
+
+    from vulnops_mcp.errors import SafetyRefusalError
+
+    ctx = _ctx(settings, tmp_path)
+
+    @ctx.read_tool("demo_refuse")
+    def demo_refuse() -> dict[str, Any]:
+        """Always refuses."""
+        raise SafetyRefusalError("honeypot", service="safety")
+
+    with pytest.raises(ToolError, match=r"SafetyRefusalError \[safety\]: honeypot"):
+        await ctx.server.call_tool("demo_refuse", {})
+
+
+def test_default_token_factory_is_azure_cli(settings: Settings, tmp_path: Path) -> None:
+    from vulnops_mcp.auth import AzureCliTokenProvider
+
+    assert isinstance(_ctx(settings, tmp_path).tokens(), AzureCliTokenProvider)

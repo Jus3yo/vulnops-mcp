@@ -1,11 +1,15 @@
 """Builds the MCP server and registers tool modules. No business logic lives here."""
 
+from collections.abc import Callable
+
+import httpx
 from mcp.server.mcpserver import MCPServer
 
 from vulnops_mcp.audit import AuditLog
+from vulnops_mcp.auth import TokenProvider
 from vulnops_mcp.config import Settings, get_settings
 from vulnops_mcp.safety import SafetyGuard
-from vulnops_mcp.tools import meta
+from vulnops_mcp.tools import azure, meta
 from vulnops_mcp.tools.registry import ToolContext
 
 INSTRUCTIONS = (
@@ -16,7 +20,12 @@ INSTRUCTIONS = (
 )
 
 
-def build_server(settings: Settings | None = None, audit: AuditLog | None = None) -> MCPServer:
+def build_server(
+    settings: Settings | None = None,
+    audit: AuditLog | None = None,
+    token_factory: Callable[[], TokenProvider] | None = None,
+    transport: httpx.AsyncBaseTransport | None = None,
+) -> MCPServer:
     settings = settings or get_settings()
     server: MCPServer = MCPServer(
         name="vulnops-mcp",
@@ -28,6 +37,9 @@ def build_server(settings: Settings | None = None, audit: AuditLog | None = None
         settings=settings,
         guard=SafetyGuard(settings),
         audit=audit or AuditLog(settings.vulnops_audit_log),
+        token_factory=token_factory,
+        transport=transport,
     )
     meta.register(ctx)
+    azure.register(ctx)
     return server
