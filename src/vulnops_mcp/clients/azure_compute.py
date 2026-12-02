@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 
 from vulnops_mcp import auth
 from vulnops_mcp.clients.base import ApiClient, HeaderFactory
-from vulnops_mcp.errors import NotFoundError, UpstreamError
+from vulnops_mcp.errors import UpstreamError
 
 ARM_BASE = "https://management.azure.com"
 ARM_HOST = "management.azure.com"
@@ -176,13 +176,11 @@ class AzureComputeClient:
     async def list_vms(
         self, subscription_id: str, resource_group: str, *, with_status: bool = True
     ) -> list[Vm]:
-        """VMs in one resource group. Returns [] if the RG does not exist in that sub."""
-        try:
-            raw = await self._get_all(
-                self._vm_path(subscription_id, resource_group), {"api-version": COMPUTE_API}
-            )
-        except NotFoundError:
-            return []
+        """VMs in one resource group. Raises ``NotFoundError`` (code ResourceGroupNotFound)
+        if the group does not exist in that subscription, so typos are never silent."""
+        raw = await self._get_all(
+            self._vm_path(subscription_id, resource_group), {"api-version": COMPUTE_API}
+        )
         vms = [vm_from_arm(r) for r in raw]
         if with_status:
             for vm, r in zip(vms, raw, strict=True):

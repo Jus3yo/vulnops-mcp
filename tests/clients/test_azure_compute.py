@@ -13,7 +13,7 @@ from vulnops_mcp.clients.azure_compute import (
     validate_subscription,
     vm_from_arm,
 )
-from vulnops_mcp.errors import UpstreamError
+from vulnops_mcp.errors import NotFoundError, UpstreamError
 
 
 def client() -> AzureComputeClient:
@@ -53,13 +53,15 @@ async def test_list_vms_without_status_makes_one_call() -> None:
 
 
 @respx.mock
-async def test_list_vms_missing_resource_group_is_empty() -> None:
+async def test_list_vms_missing_resource_group_raises() -> None:
     respx.get(VMS).mock(
         return_value=httpx.Response(
             404, json={"error": {"code": "ResourceGroupNotFound", "message": "nope"}}
         )
     )
-    assert await client().list_vms(FAKE_SUB_A, "rg-lab") == []
+    with pytest.raises(NotFoundError) as info:
+        await client().list_vms(FAKE_SUB_A, "rg-lab")
+    assert info.value.code == "ResourceGroupNotFound"
 
 
 @respx.mock

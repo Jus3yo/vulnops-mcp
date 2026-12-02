@@ -166,3 +166,22 @@ async def test_operation_status_tool(lab: Settings, tmp_path: Any) -> None:
     log = Path(lab.vulnops_audit_log).read_text()
     entries = [json.loads(x) for x in log.splitlines()]
     assert entries[-1]["tool"] == "azure_get_operation_status"
+
+
+@respx.mock
+async def test_list_vms_reports_missing_resource_group(lab: Settings) -> None:
+    respx.get(VMS).mock(
+        return_value=httpx.Response(
+            404,
+            json={
+                "error": {
+                    "code": "ResourceGroupNotFound",
+                    "message": "Resource group 'rg-lab' could not be found.",
+                }
+            },
+        )
+    )
+    out = await call(lab, "azure_list_vms", {})
+    assert out["total"] == 0
+    assert out["errors"][0]["code"] == "ResourceGroupNotFound"
+    assert out["errors"][0]["resource_group"] == "rg-lab"
