@@ -1,0 +1,20 @@
+{
+  "osName": "Windows Server 2022 Datacenter",
+  "osVersion": "10.0.20348",
+  "statuses": [
+    {
+      "code": "ProvisioningState/succeeded"
+    },
+    {
+      "code": "PowerState/running"
+    }
+  ],
+  "extensions": [
+    {
+      "name": "MDE.Windows"
+    },
+    {
+      "name": "AzureMonitorWindowsAgent"
+    }
+  ]
+}

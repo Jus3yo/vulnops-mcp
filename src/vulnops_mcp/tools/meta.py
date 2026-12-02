@@ -3,7 +3,6 @@
 from typing import Any
 
 from vulnops_mcp import __version__
-from vulnops_mcp.auth import AzureCliTokenProvider
 from vulnops_mcp.config import Settings
 from vulnops_mcp.connectivity import run_whoami
 from vulnops_mcp.tools.registry import ToolContext
@@ -40,7 +39,7 @@ def register(ctx: ToolContext) -> None:
         and Tenable. Each service reports ok, not_configured (with what to set) or error
         with the upstream status code and message verbatim. Read-only; no approval needed.
         Run this first, and whenever calls start failing with auth errors."""
-        tokens = AzureCliTokenProvider(settings.azure_tenant_id)
+        tokens = ctx.tokens()
         try:
             result = await run_whoami(settings, tokens)
         finally:

@@ -33,7 +33,6 @@ async def test_whoami_tool_uses_cli_provider(
     from vulnops_mcp.tools import meta
 
     fake = FakeTokens()
-    monkeypatch.setattr(meta, "AzureCliTokenProvider", lambda tenant: fake)
 
     async def fake_run(s: Settings, tokens: FakeTokens) -> WhoAmI:
         return WhoAmI(
@@ -43,6 +42,8 @@ async def test_whoami_tool_uses_cli_provider(
         )
 
     monkeypatch.setattr(meta, "run_whoami", fake_run)
-    result = await build_server(settings).call_tool("vulnops_whoami", {})
+    result = await build_server(settings, token_factory=lambda: fake).call_tool(
+        "vulnops_whoami", {}
+    )
     assert '"overall"' in str(result) or "overall" in str(result)
     assert fake.closed

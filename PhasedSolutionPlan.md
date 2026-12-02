@@ -29,12 +29,12 @@ To answer it, an agent reads the **Status** block below, the **Session Log** at 
 
 | | |
 |---|---|
-| **Current phase** | Phase 2: Connectivity (whoami) and foundations |
-| **Current task** | 2.6 Register the server in Claude Desktop and call `vulnops_whoami` from chat |
-| **Last completed** | 2.4 `safety.py` and 2.5 `audit.py` (100% coverage); live whoami all ok |
-| **Next up** | 2.6 Claude Desktop → close CP2 → Phase 3, task 3.1 Azure compute client |
-| **Blockers** | None |
-| **Last updated** | 2026-11-25 |
+| **Current phase** | Phase 3: Azure VM tools (Phase 2 open only for 2.6, which needs the user's Mac) |
+| **Current task** | 3.4 Write tools: `azure_run_update_assessment`, `azure_snapshot_os_disk`, `azure_install_updates` |
+| **Last completed** | 3.1–3.3 Azure compute client and read tools (95 tests, 99%) |
+| **Next up** | User: 2.6 on the Mac (README macOS steps) and a live `azure_list_vms` / `azure_get_update_assessment` check → 3.4 |
+| **Blockers** | 2.6 waits on the user's MacBook being set up |
+| **Last updated** | 2026-12-02 |
 
 ## Phase overview
 
@@ -43,7 +43,7 @@ To answer it, an agent reads the **Status** block below, the **Session Log** at 
 | 0 | Solution design | CP0 Design approved | ✅ Done |
 | 1 | Project scaffolding | CP1 Scaffolding complete | ✅ Done |
 | 2 | Connectivity (whoami) and foundations | CP2 Every service reachable or failure understood | ⏳ In progress |
-| 3 | Azure VM tools | CP3 VM reads + approved writes on lab VM | ⬜ |
+| 3 | Azure VM tools | CP3 VM reads + approved writes on lab VM | ⏳ In progress |
 | 4 | Tenable tools | CP4 Scan created, launched, results read | ⬜ |
 | 5 | Defender for Endpoint tools | CP5 Machine vulns + hunting query | ⬜ |
 | 6 | Sentinel / Log Analytics tools | CP6 KQL evidence + incident comment | ⬜ |
@@ -90,7 +90,7 @@ Goal: prove every API is reachable with the agreed auth **before** building serv
   - Tenable: `GET /session` (shows the Tenable user)
 - [x] 2.4 `safety.py`: `require_write()` with preview + single-use `confirm_token` (5 min TTL, bound to tool name + args hash); RG allow-list; honeypot matcher (name globs, tags, IPs). Write tools hidden when `VULNOPS_ALLOW_WRITES=false`. 100% coverage.
 - [x] 2.5 `audit.py`: JSONL audit log with run ID, tool, redacted args, outcome, duration; wired into every tool call. 100% coverage.
-- [ ] 2.6 Register the server in Claude Desktop on the user's machine; README steps verified on Windows.
+- [~] 2.6 Register the server in Claude Desktop on the user's machine. macOS steps added to README (full paths for `uv`, `PATH` for `az`); user runs the check on the Mac. Phase 3 started meanwhile because 3.1–3.3 are read-only and fully mock-tested.
 
 **CP2: Connectivity (whoami) and foundations**
 - [ ] Server starts from Claude Desktop with the user's `az login`.
@@ -100,10 +100,10 @@ Goal: prove every API is reachable with the agreed auth **before** building serv
 
 ## Phase 3: Azure VM tools
 
-- [ ] 3.1 `clients/azure_compute.py`: list/get VMs, instance view (power state), NICs (private IP), tags
-- [ ] 3.2 Read tools: `azure_list_vms` (with `honeypot` flag), `azure_get_vm`, `azure_get_operation_status`
-- [ ] 3.3 `azure_get_update_assessment` (Update Manager assess + results)
-- [ ] 3.4 Write tools (approval): `azure_snapshot_os_disk`, `azure_install_updates`
+- [x] 3.1 `clients/azure_compute.py`: list/get VMs (paging, only follows management.azure.com links), instance view (power state, OS), NICs (private IPs, public IP present), tags, extensions; name and subscription validation against injection
+- [x] 3.2 Read tools: `azure_list_vms` (honeypot flag, paging, per-subscription errors), `azure_get_vm`, `azure_get_operation_status`. Also: tool errors now reach the model with the real message (`as_tool_errors`), instead of the SDK's generic text.
+- [x] 3.3 `azure_get_update_assessment`: reads the latest stored Update Manager result via Azure Resource Graph (read-only), patches most urgent first
+- [ ] 3.4 Write tools (approval): `azure_run_update_assessment` (triggers a fresh assessment on the VM), `azure_snapshot_os_disk`, `azure_install_updates`
 - [ ] 3.5 Write tools (approval): `azure_start_vm`, `azure_stop_vm`, `azure_restart_vm`, `azure_deallocate_vm`
 - [ ] 3.6 `azure_run_remediation_script` (approval, allow-listed scripts only) + first scripts in `scripts/remediation/`
 
@@ -181,6 +181,7 @@ Newest first. One line per session: date, what was done, where it stopped.
 
 | Date | Phase / task | Summary |
 |---|---|---|
+| 2026-12-02 | Phase 2.6 prep, Phase 3, 3.1–3.3 | macOS setup in README. Azure compute client and read tools (`azure_list_vms`, `azure_get_vm`, `azure_get_update_assessment`, `azure_get_operation_status`). Fixed: errors and refusals were hidden behind the SDK's generic message. 95 tests, 99%. Next: user runs 2.6 + live read check on the Mac, then 3.4 write tools. |
 | 2026-11-25 | Phase 2, 2.4–2.5 | Live whoami all ok (recorded under CP2). Added `safety.py` (approval tokens, RG allow-list, honeypot skip), `audit.py` (JSONL, redaction) and `tools/registry.py` (`read_tool` / `write_tool` so audit and gating are automatic). 65 tests. Next: 2.6 Claude Desktop. |
 | 2026-11-25 | Phase 2, 2.1–2.3 | Auth (`AzureCliTokenProvider`, Tenable headers), shared `ApiClient` (retries on reads only, verbatim error mapping) and `vulnops_whoami` built and tested (39 tests, 99%). Next: run whoami live for CP2, then 2.4 safety. |
 | 2026-11-25 | Phase 0 → Phase 1 | Solution design written and agreed (az login, local stdio, approval on every write, honeypot skip, whoami first checkpoint). Scaffolding built and committed; CP0 and CP1 passed. Next: 2.1 auth module. |

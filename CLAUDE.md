@@ -90,7 +90,7 @@ vulnops-mcp/
 │   ├── auth.py               # credentials (Phase 2)
 │   ├── safety.py / audit.py  # approval, allow-list, honeypot, audit log (Phase 2)
 │   ├── clients/              # one async client per API
-│   ├── tools/                # one module per service, each with register(server, settings)
+│   ├── tools/                # one module per service, each with register(ctx); registry.py holds ToolContext
 │   └── workflows/            # cross-check, prioritize, plan, verify, report
 ├── tests/                    # mirrors src/, fixtures in tests/fixtures/
 ├── logs/                     # audit.jsonl (git-ignored)
