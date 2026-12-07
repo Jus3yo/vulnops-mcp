@@ -147,6 +147,11 @@ async def test_plan_remediation(lab: Settings) -> None:
     assert out["sources"]["azure_updates"]["missing"] == 3
     smb = next(s for s in out["steps"] if s["args"].get("script_name") == "win-disable-smbv1.ps1")
     assert smb["addresses"] == ["CVE-2017-0143", "CVE-2017-0144"]
+    # Only the CVE whose Defender fixing KB is among the missing updates is linked.
+    assert out["kb_links"] == {"CVE-2024-0002": ["5099999"]}
+    install = next(s for s in out["steps"] if s["tool"] == "azure_install_updates")
+    assert install["addresses"] == ["CVE-2024-0002"]
+    assert "CVE-2024-0004" in out["manual_findings"]
     assert all(s["needs_approval"] for s in out["steps"] if s["tool"])
 
 
@@ -159,6 +164,19 @@ async def test_plan_survives_missing_update_assessment(lab: Settings) -> None:
     out = await call(server(lab), "vulnops_plan_remediation", WEB)
     assert "error" in out["sources"]["azure_updates"]
     assert "azure_install_updates" not in [s["tool"] for s in out["steps"]]
+
+
+@respx.mock
+async def test_plan_without_fixing_kb_data(lab: Settings) -> None:
+    mock_all(respx.mock)
+    respx.get(f"{MDE}/api/vulnerabilities/machinesVulnerabilities").mock(
+        return_value=httpx.Response(403, json={"error": {"code": "Forbidden", "message": "no"}})
+    )
+    out = await call(server(lab), "vulnops_plan_remediation", WEB)
+    assert "fixing_kbs_error" in out["sources"]["defender"]
+    assert out["kb_links"] == {}
+    install = next(s for s in out["steps"] if s["tool"] == "azure_install_updates")
+    assert install["addresses"] == [] and "routine patching" in install["note"]
 
 
 @respx.mock

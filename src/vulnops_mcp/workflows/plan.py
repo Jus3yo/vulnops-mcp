@@ -7,6 +7,7 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 from vulnops_mcp.clients.azure_compute import Patch, Vm
+from vulnops_mcp.clients.defender import normalize_kb
 from vulnops_mcp.remediation import RemediationScript
 from vulnops_mcp.workflows.prioritize import PriorityItem
 
@@ -45,6 +46,24 @@ class PlanStep(BaseModel):
     note: str | None = None
 
 
+def _manual_note(item: PriorityItem, missing_kbs: set[str]) -> str:
+    if item.fixing_kbs:
+        kbs = ", ".join(f"KB{k}" for k in item.fixing_kbs)
+        return (
+            f"Defender says {kbs} fixes this, but Azure Update Manager does not list it as "
+            "missing. Run a new update assessment; the update may not be offered to this VM "
+            "yet, or it may need a manual install."
+        )
+    if item.solution:
+        return item.solution
+    if "defender" in item.sources:
+        return (
+            "Defender names no fixing update for this; see defender_get_recommendations "
+            "for this machine."
+        )
+    return "No automated fix; see the finding's solution."
+
+
 def build_plan(
     vm: Vm,
     items: list[PriorityItem],
@@ -64,6 +83,14 @@ def build_plan(
         )
     ]
     covered: set[str] = set()
+    missing_kbs = {kb for p in missing_patches if (kb := normalize_kb(p.kb_id))}
+    # A finding counts as fixed by the updates only when Defender names one of the
+    # missing KBs as its fix. Nothing is assumed.
+    kb_links = {
+        i.key: sorted(set(i.fixing_kbs) & missing_kbs)
+        for i in actionable
+        if set(i.fixing_kbs) & missing_kbs
+    }
 
     # Scripts for known configuration findings.
     for pattern, script_name in SCRIPT_RULES:
@@ -95,12 +122,21 @@ def build_plan(
                 if c.lower() in PATCH_CLASSES
             }
         )
-        os_items = [i.key for i in actionable if i.key not in covered and "defender" in i.sources]
+        os_items = [i.key for i in actionable if i.key not in covered and i.key in kb_links]
         covered.update(os_items)
         reboot = any(
             (p.reboot_behavior or "").lower() in REBOOT_BEHAVIOURS for p in missing_patches
         )
         kbs = sorted({p.kb_id for p in missing_patches if p.kb_id})
+        if os_items:
+            linked = "; ".join(f"{k} fixed by KB{', KB'.join(kb_links[k])}" for k in os_items)
+            fixes = f"Defender links these findings to the updates: {linked}."
+        else:
+            fixes = (
+                "None of these updates is linked to a current finding (Defender names no "
+                "missing KB as a fix), so this is routine patching, not a fix for the "
+                "findings above."
+            )
         steps.append(
             PlanStep(
                 title=f"Install {len(missing_patches)} missing OS update(s)",
@@ -113,8 +149,7 @@ def build_plan(
                 addresses=os_items,
                 reboot=reboot,
                 risk="medium",
-                note=f"KBs: {', '.join(kbs) or 'none listed'}. Defender CVEs are expected to "
-                "close with these updates; verify after the rescan.",
+                note=f"KBs: {', '.join(kbs) or 'none listed'}. {fixes} Verify after the rescan.",
             )
         )
 
@@ -128,7 +163,7 @@ def build_plan(
                 addresses=[item.key],
                 needs_approval=False,
                 risk="unknown",
-                note=item.solution or "No automated fix; see the finding's solution.",
+                note=_manual_note(item, missing_kbs),
             )
         )
 
@@ -151,6 +186,7 @@ def build_plan(
         "vm": vm.name,
         "steps": [s.model_dump() for s in steps],
         "automated_findings": sorted(covered),
+        "kb_links": kb_links,
         "manual_findings": [i.key for i in actionable if i.key not in covered],
         "note": "This is a plan only. Every step with needs_approval=true previews first "
         "and runs only after the user approves it.",

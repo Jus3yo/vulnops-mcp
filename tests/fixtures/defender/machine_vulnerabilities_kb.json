@@ -1,0 +1,8 @@
+{
+  "value": [
+    {"id": "aaaa_x_CVE-2024-0002", "cveId": "CVE-2024-0002", "machineId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "fixingKbId": "5099999", "productName": "windows_server_2025"},
+    {"id": "aaaa_y_CVE-2024-0002", "cveId": "CVE-2024-0002", "machineId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "fixingKbId": "KB5099999", "productName": "windows_server_2025"},
+    {"id": "aaaa_z_CVE-2024-0004", "cveId": "CVE-2024-0004", "machineId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "fixingKbId": "5011111", "productName": "windows_server_2025"},
+    {"id": "aaaa_w_CVE-2024-0001", "cveId": "CVE-2024-0001", "machineId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "fixingKbId": null, "productName": "edge"}
+  ]
+}

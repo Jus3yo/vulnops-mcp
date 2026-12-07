@@ -37,6 +37,9 @@ def mock_defender(router: respx.MockRouter) -> None:
         router.get(f"{MDE}/api/machines/{WEB_ID}/{part}").mock(
             return_value=httpx.Response(200, json=load(fixture))
         )
+    router.get(f"{MDE}/api/vulnerabilities/machinesVulnerabilities").mock(
+        return_value=httpx.Response(200, json=load("machine_vulnerabilities_kb.json"))
+    )
     router.post(f"{MDE}/api/advancedqueries/run").mock(
         return_value=httpx.Response(200, json=load("hunting.json"))
     )

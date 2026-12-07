@@ -104,3 +104,24 @@ def test_validation_and_minimal_machine() -> None:
         validate_action_id("nope")
     m = machine_from_api({"id": "d" * 40})
     assert m.azure_vm_name is None and m.short_name == ""
+
+
+@respx.mock
+async def test_fixing_kbs_maps_cve_to_kb_numbers() -> None:
+    mock_defender(respx.mock)
+    c = client()
+    kbs = await c.fixing_kbs(WEB_ID)
+    await c.aclose()
+    assert kbs == {"CVE-2024-0002": ["5099999"], "CVE-2024-0004": ["5011111"]}
+    params = respx.calls.last.request.url.params
+    assert params["$filter"] == f"machineId eq '{WEB_ID}'"
+
+
+def test_normalize_kb() -> None:
+    from vulnops_mcp.clients.defender import normalize_kb
+
+    assert normalize_kb("KB5034122") == "5034122"
+    assert normalize_kb(" kb12 ") == "12"
+    assert normalize_kb(5034122) == "5034122"
+    assert normalize_kb(None) is None
+    assert normalize_kb("KB12;rm") is None

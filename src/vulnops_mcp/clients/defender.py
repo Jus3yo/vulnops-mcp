@@ -28,6 +28,12 @@ def validate_machine_id(value: str) -> str:
     return value
 
 
+def normalize_kb(value: Any) -> str | None:
+    """'KB5034122', '5034122' or 5034122 -> '5034122'; anything else -> None."""
+    digits = re.sub(r"(?i)^kb", "", str(value or "").strip())
+    return digits if digits.isdigit() else None
+
+
 def validate_action_id(value: str) -> str:
     if not _GUID_RE.match(value):
         raise ValueError(f"Invalid machine action id: {value!r}")
@@ -186,6 +192,21 @@ class DefenderClient:
             f"/api/machines/{validate_machine_id(machine_id)}/vulnerabilities"
         )
         return [_vulnerability(v) for v in raw]
+
+    async def fixing_kbs(self, machine_id: str) -> dict[str, list[str]]:
+        """CVE -> the KB numbers Defender says fix it on this machine (digits only).
+        CVEs with no known fixing KB are left out."""
+        mid = validate_machine_id(machine_id)
+        raw = await self._get_all(
+            f"/api/vulnerabilities/machinesVulnerabilities?$filter=machineId eq '{mid}'"
+        )
+        out: dict[str, set[str]] = {}
+        for row in raw:
+            cve = str(row.get("cveId") or "").upper()
+            kb = normalize_kb(row.get("fixingKbId"))
+            if cve and kb:
+                out.setdefault(cve, set()).add(kb)
+        return {cve: sorted(kbs) for cve, kbs in out.items()}
 
     async def machine_software(self, machine_id: str) -> list[dict[str, Any]]:
         raw = await self._get_all(f"/api/machines/{validate_machine_id(machine_id)}/software")
