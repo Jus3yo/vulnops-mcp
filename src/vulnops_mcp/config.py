@@ -26,6 +26,9 @@ class Settings(BaseSettings):
 
     # Log Analytics / Sentinel
     log_analytics_workspace_id: str | None = None
+    # Sentinel incidents live on the workspace's ARM resource. Subscription defaults to the
+    # first of AZURE_SUBSCRIPTION_IDS.
+    sentinel_subscription_id: str | None = None
     sentinel_resource_group: str | None = None
     sentinel_workspace_name: str | None = None
 

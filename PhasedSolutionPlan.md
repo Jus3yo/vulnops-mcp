@@ -29,11 +29,11 @@ To answer it, an agent reads the **Status** block below, the **Session Log** at 
 
 | | |
 |---|---|
-| **Current phase** | Phase 5: Defender for Endpoint tools |
-| **Current task** | CP5 live check |
-| **Last completed** | 5.1-5.4 Defender client and tools (CP4 passed before) |
-| **Next up** | User: push branch `phase-5/defender`, open one PR; CP5 live check (lab VM's vulnerabilities in Defender, one hunting query). Then Phase 6 (Sentinel) |
-| **Blockers** | None. Known limit: the lab role cannot create snapshots (403 on `Microsoft.Compute/snapshots/write`) |
+| **Current phase** | Phase 6: Sentinel / Log Analytics tools |
+| **Current task** | CP6 live check |
+| **Last completed** | 6.1-6.4 Sentinel / Log Analytics client and tools (CP5 passed before) |
+| **Next up** | User: push branch `phase-6/sentinel`, open one PR; set SENTINEL_RESOURCE_GROUP / SENTINEL_WORKSPACE_NAME; CP6 live check. Then Phase 7 (workflow tools) |
+| **Blockers** | None. Known limits: the lab role cannot create snapshots (403); the workspace was not readable through ARM at CP2, so Sentinel incident tools may get 403 (query API works) |
 | **Last updated** | 2026-12-07 |
 
 ## Phase overview
@@ -141,10 +141,10 @@ Uses the path chosen at CP2 (direct API, or Advanced Hunting via Log Analytics).
 
 ## Phase 6: Sentinel / Log Analytics tools
 
-- [ ] 6.1 `clients/log_analytics.py` (KQL query API) and `clients/sentinel.py` (ARM incidents)
-- [ ] 6.2 `sentinel_query_logs` (time range, row limit)
-- [ ] 6.3 `sentinel_list_incidents`, `sentinel_get_incident`
-- [ ] 6.4 Write tools (approval): `sentinel_add_incident_comment`, `sentinel_update_incident`
+- [x] 6.1 `clients/log_analytics.py` (KQL query API) and `clients/sentinel.py` (ARM incidents)
+- [x] 6.2 `sentinel_query_logs` (time range up to 30 days, row limit up to 1000)
+- [x] 6.3 `sentinel_list_incidents` (status / severity / days filters), `sentinel_get_incident` (alerts and entities)
+- [x] 6.4 Write tools (approval): `sentinel_add_incident_comment`, `sentinel_update_incident` (before/after preview, refused if the incident's etag changed; closing needs a classification). New setting `SENTINEL_SUBSCRIPTION_ID`.
 
 **CP6: Sentinel tools**
 - [ ] KQL returns update / run-command events for the lab VM
@@ -181,6 +181,7 @@ Newest first. One line per session: date, what was done, where it stopped.
 
 | Date | Phase / task | Summary |
 |---|---|---|
+| 2026-12-07 | CP5, 6.1-6.4 | CP5 passed live. Built Log Analytics query client and Sentinel incidents client; `sentinel_query_logs`, `sentinel_list_incidents`, `sentinel_get_incident`; approved `sentinel_add_incident_comment` and `sentinel_update_incident`. 247 tests, 99%. Next: CP6 live. |
 | 2026-12-07 | CP4, 5.1-5.4 | CP4 passed live (scan of the lab VM, results by severity). Built Defender client and tools: lab-scoped machines, vulnerabilities, software, recommendations, Advanced Hunting (row limit), machine action status; AV scan / isolate / unisolate with approval, honeypots refused. 223 tests, 99%. Next: CP5 live. |
 | 2026-12-07 | 4.6, CP4 fix | D5: non-credentialed scans only. CP4 live: scan created with approval, but launch failed ("Give at least one target"): Tenable only reports targets in scan details after a run. Launch now reads `text_targets` from `GET /editor/scan/{id}`, refuses if none readable. |
 | 2026-12-07 | 4.1-4.5 | Tenable client and tools: list scanners/templates/scans, scan status/results, host findings, vuln export; create and launch scans with approval. Scan targets limited to non-honeypot VMs in allowed RGs (name or private/public IP). 194 tests, 99%. Next: D5 decision, CP4 live check. |

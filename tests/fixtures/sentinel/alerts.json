@@ -1,0 +1,17 @@
+{
+  "value": [
+    {
+      "properties": {
+        "alertDisplayName": "Suspicious PowerShell command line",
+        "severity": "Medium",
+        "status": "New",
+        "productName": "Microsoft Defender Advanced Threat Protection",
+        "timeGenerated": "2026-12-06T09:59:00Z",
+        "tactics": [
+          "Execution"
+        ],
+        "description": "x"
+      }
+    }
+  ]
+}
