@@ -20,6 +20,7 @@ class PriorityItem(BaseModel):
     sources: list[str] = Field(default_factory=list)
     plugin_ids: list[int] = Field(default_factory=list)
     solution: str | None = None
+    fixing_kbs: list[str] = Field(default_factory=list)
     score: float = 0
     reasons: list[str] = Field(default_factory=list)
 
@@ -52,6 +53,7 @@ def prioritize(
         if f.source == "tenable":
             item.title = f.title  # Tenable titles describe the fix better
         item.solution = item.solution or f.solution
+        item.fixing_kbs = sorted({*item.fixing_kbs, *f.fixing_kbs})
 
     for item in items.values():
         points: float = SEVERITY_POINTS.get(item.severity, 0)

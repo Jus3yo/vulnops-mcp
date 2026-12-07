@@ -35,8 +35,12 @@ SCRIPTS = {
 }
 
 
-def item(key: str, title: str, sources: list[str], severity: str = "high") -> PriorityItem:
-    return PriorityItem(key=key, title=title, severity=severity, sources=sources)
+def item(
+    key: str, title: str, sources: list[str], severity: str = "high", kbs: list[str] | None = None
+) -> PriorityItem:
+    return PriorityItem(
+        key=key, title=title, severity=severity, sources=sources, fixing_kbs=kbs or []
+    )
 
 
 def tools(plan: dict[str, Any]) -> list[str | None]:
@@ -47,7 +51,7 @@ def test_full_plan_order_and_coverage() -> None:
     items = [
         item("CVE-2017-0144", "MS17-010: SMB server", ["tenable"], "critical"),
         item("tenable:104743", "TLS Version 1.0 Protocol Detection", ["tenable"], "medium"),
-        item("CVE-2024-0002", "Windows bug", ["defender"]),
+        item("CVE-2024-0002", "Windows bug", ["defender"], kbs=["5099999"]),
         item("tenable:51192", "Untrusted SSL certificate", ["tenable"], "medium"),
         item("tenable:19506", "Scan info", ["tenable"], "info"),
     ]
@@ -74,6 +78,8 @@ def test_full_plan_order_and_coverage() -> None:
     assert install["args"]["classifications"] == ["Critical", "Security"]
     assert install["addresses"] == ["CVE-2024-0002"]
     assert "5098888, 5099999" in install["note"]
+    assert "CVE-2024-0002 fixed by KB5099999" in install["note"]
+    assert plan["kb_links"] == {"CVE-2024-0002": ["5099999"]}
     assert steps[4]["needs_approval"] is False and steps[4]["addresses"] == ["tenable:51192"]
     assert steps[6]["args"] == {"scan_id": 12}
     assert plan["manual_findings"] == ["tenable:51192"]
@@ -96,3 +102,21 @@ def test_patches_with_unknown_classes_default() -> None:
     assert install["args"]["classifications"] == ["Critical", "Security"]
     assert "none listed" in install["note"]
     assert install["reboot"] is False
+
+
+def test_updates_not_assumed_to_fix_unlinked_cves() -> None:
+    """Defender CVEs close with the updates only when Defender names a missing KB."""
+    items = [
+        item("CVE-1", "PowerShell", ["defender"], kbs=["5011111"]),  # fix KB not missing
+        item("CVE-2", "Wireless", ["defender"]),  # no fixing KB known
+    ]
+    patches = [Patch(kb_id="KB5099999", classifications=["Security"])]
+    plan = build_plan(VM, items, patches, {}, scan_id=1)
+    install = next(s for s in plan["steps"] if s["tool"] == "azure_install_updates")
+    assert install["addresses"] == []
+    assert "routine patching" in install["note"]
+    assert plan["kb_links"] == {}
+    assert plan["manual_findings"] == ["CVE-1", "CVE-2"]
+    notes = {s["addresses"][0]: s["note"] for s in plan["steps"] if s["tool"] is None}
+    assert "KB5011111 fixes this, but Azure Update Manager does not list it" in notes["CVE-1"]
+    assert "defender_get_recommendations" in notes["CVE-2"]

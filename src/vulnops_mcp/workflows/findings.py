@@ -41,6 +41,8 @@ class Finding(BaseModel):
     exploit: bool = False
     plugin_id: int | None = None
     solution: str | None = None
+    # KB numbers Defender says fix this CVE (digits only); empty when unknown.
+    fixing_kbs: list[str] = Field(default_factory=list)
 
 
 def tenable_findings(
@@ -74,7 +76,10 @@ def tenable_findings(
     return out
 
 
-def defender_findings(vulns: list[dict[str, Any]]) -> list[Finding]:
+def defender_findings(
+    vulns: list[dict[str, Any]], fixing_kbs: dict[str, list[str]] | None = None
+) -> list[Finding]:
+    kbs = fixing_kbs or {}
     out: list[Finding] = []
     for v in vulns:
         cve = str(v.get("cve") or "").upper()
@@ -91,6 +96,7 @@ def defender_findings(vulns: list[dict[str, Any]]) -> list[Finding]:
                 exploit=bool(
                     v.get("public_exploit") or v.get("exploit_verified") or v.get("exploit_in_kit")
                 ),
+                fixing_kbs=kbs.get(cve, []),
             )
         )
     return out

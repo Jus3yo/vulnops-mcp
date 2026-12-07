@@ -90,4 +90,10 @@ async def defender_for_vm(
     if lm is None:
         return [], {"note": f"{vm.name} is not onboarded to Defender (or not matched)."}
     vulns = await client.machine_vulnerabilities(lm.machine.id)
-    return defender_findings(vulns), {"machine_id": lm.machine.id}
+    info: dict[str, Any] = {"machine_id": lm.machine.id}
+    try:
+        kbs = await client.fixing_kbs(lm.machine.id)
+    except VulnOpsError as exc:  # findings still count; the plan just can't link KBs
+        kbs = {}
+        info["fixing_kbs_error"] = exc.to_dict()
+    return defender_findings(vulns, kbs), info

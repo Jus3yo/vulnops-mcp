@@ -223,7 +223,7 @@ Naming: `<service>_<verb>_<noun>`, snake_case. **R** = read, **W** = write (gate
 
 **Priority score** (`workflows/prioritize.py`): severity points (critical 40, high 30, medium 20, low 10) + CVSS v3 × 2 (max 20) + 15 if an exploit is known + 10 if Tenable saw it over the network on a VM with a public IP + 5 if both Tenable and Defender report it. Ties break on severity, then key.
 
-**Plan rules** (`workflows/plan.py`): findings whose title or solution mention SMBv1 / MS17-010 map to `win-disable-smbv1.ps1`, TLS 1.0 / 1.1 to `win-disable-tls10-tls11.ps1` (only when the script's OS matches the VM). Defender CVEs not covered by a script are expected to close with the missing OS updates. Everything else is a manual item.
+**Plan rules** (`workflows/plan.py`): findings whose title or solution mention SMBv1 / MS17-010 map to `win-disable-smbv1.ps1`, TLS 1.0 / 1.1 to `win-disable-tls10-tls11.ps1` (only when the script's OS matches the VM). A finding is linked to the OS-update step only when Defender names one of the missing KBs as its fix (`fixingKbId` from `GET /api/vulnerabilities/machinesVulnerabilities`); the plan lists these links in `kb_links`. Nothing is assumed: if no missing update is linked, the install step says it is routine patching, and the CVEs stay manual items with Defender's fixing KB (if any) in the note. (Changed during CP7: the first version assumed the updates would close every Defender CVE.)
 
 
 ---

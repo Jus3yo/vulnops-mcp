@@ -60,3 +60,6 @@ def test_defender_findings() -> None:
     assert [f.key for f in found] == ["CVE-2024-0001", "defender:TVM-123"]
     assert found[0].cves == ["CVE-2024-0001"] and found[0].cvss == 7.5
     assert found[1].cves == [] and found[1].exploit and found[1].title == "TVM-123"
+    assert found[0].fixing_kbs == []
+    linked = defender_findings([{"cve": "CVE-1"}], {"CVE-1": ["5099999"]})
+    assert linked[0].fixing_kbs == ["5099999"]
