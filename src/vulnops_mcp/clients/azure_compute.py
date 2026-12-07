@@ -12,11 +12,12 @@ from pydantic import BaseModel, Field
 
 from vulnops_mcp import auth
 from vulnops_mcp.clients.base import ApiClient, HeaderFactory
-from vulnops_mcp.errors import NotFoundError, UpstreamError
+from vulnops_mcp.errors import UpstreamError
 
 ARM_BASE = "https://management.azure.com"
 ARM_HOST = "management.azure.com"
 COMPUTE_API = "2024-07-01"
+SNAPSHOT_API = "2024-03-02"
 NETWORK_API = "2024-05-01"
 RESOURCE_GRAPH_API = "2022-10-01"
 
@@ -48,6 +49,7 @@ class Vm(BaseModel):
     location: str | None = None
     size: str | None = None
     os_type: str | None = None
+    os_disk_id: str | None = None
     os_name: str | None = None
     os_version: str | None = None
     image: str | None = None
@@ -117,6 +119,10 @@ def vm_from_arm(raw: dict[str, Any]) -> Vm:
         location=raw.get("location"),
         size=props.get("hardwareProfile", {}).get("vmSize"),
         os_type=props.get("storageProfile", {}).get("osDisk", {}).get("osType"),
+        os_disk_id=props.get("storageProfile", {})
+        .get("osDisk", {})
+        .get("managedDisk", {})
+        .get("id"),
         os_name=view.get("osName"),
         os_version=view.get("osVersion"),
         image=image,
@@ -176,13 +182,11 @@ class AzureComputeClient:
     async def list_vms(
         self, subscription_id: str, resource_group: str, *, with_status: bool = True
     ) -> list[Vm]:
-        """VMs in one resource group. Returns [] if the RG does not exist in that sub."""
-        try:
-            raw = await self._get_all(
-                self._vm_path(subscription_id, resource_group), {"api-version": COMPUTE_API}
-            )
-        except NotFoundError:
-            return []
+        """VMs in one resource group. Raises ``NotFoundError`` (code ResourceGroupNotFound)
+        if the group does not exist in that subscription, so typos are never silent."""
+        raw = await self._get_all(
+            self._vm_path(subscription_id, resource_group), {"api-version": COMPUTE_API}
+        )
         vms = [vm_from_arm(r) for r in raw]
         if with_status:
             for vm, r in zip(vms, raw, strict=True):
@@ -270,6 +274,60 @@ class AzureComputeClient:
                 }
         return result
 
+    # ---- writes (callers must have passed the approval gate) -----------------------
+    # None of these are retried automatically (ApiClient only retries GET/HEAD).
+
+    async def _start_operation(
+        self, method: str, path: str, params: dict[str, Any], body: Any = None
+    ) -> dict[str, Any]:
+        response = await self._api.send(method, path, params=params, json=body)
+        operation_url = response.headers.get("Azure-AsyncOperation") or response.headers.get(
+            "Location"
+        )
+        return {
+            "accepted": True,
+            "http_status": response.status_code,
+            "operation_url": operation_url,
+            "resource": response.json() if response.content else None,
+        }
+
+    async def assess_patches(self, vm: Vm) -> dict[str, Any]:
+        """Start a fresh Azure Update Manager assessment on the VM (runs on the VM)."""
+        path = self._vm_path(vm.subscription_id, vm.resource_group, vm.name)
+        return await self._start_operation(
+            "POST", f"{path}/assessPatches", {"api-version": COMPUTE_API}
+        )
+
+    async def install_patches(self, vm: Vm, settings: dict[str, Any]) -> dict[str, Any]:
+        """Install patches. ``settings`` is the installPatches request body."""
+        path = self._vm_path(vm.subscription_id, vm.resource_group, vm.name)
+        return await self._start_operation(
+            "POST", f"{path}/installPatches", {"api-version": COMPUTE_API}, settings
+        )
+
+    async def create_snapshot(
+        self, vm: Vm, snapshot_name: str, tags: dict[str, str]
+    ) -> dict[str, Any]:
+        """Incremental snapshot of the VM's OS disk, in the VM's resource group."""
+        if not vm.os_disk_id:
+            raise ValueError(f"VM '{vm.name}' has no managed OS disk to snapshot")
+        validate_name(snapshot_name, "snapshot name")
+        validate_subscription(vm.subscription_id)
+        validate_name(vm.resource_group, "resource group")
+        path = (
+            f"/subscriptions/{vm.subscription_id}/resourceGroups/{vm.resource_group}"
+            f"/providers/Microsoft.Compute/snapshots/{snapshot_name}"
+        )
+        body = {
+            "location": vm.location,
+            "tags": tags,
+            "properties": {
+                "creationData": {"createOption": "Copy", "sourceResourceId": vm.os_disk_id},
+                "incremental": True,
+            },
+        }
+        return await self._start_operation("PUT", path, {"api-version": SNAPSHOT_API}, body)
+
     # ---- long-running operations --------------------------------------------------
 
     async def get_operation_status(self, operation_url: str) -> dict[str, Any]:
@@ -278,9 +336,15 @@ class AzureComputeClient:
         if parsed.scheme != "https" or parsed.hostname != ARM_HOST:
             raise ValueError("operation_url must be an https://management.azure.com URL")
         body = await self._api.get(operation_url)
-        return {
+        if not body:  # "Location" URLs answer 202 with no body while still running
+            return {"status": "InProgress", "start_time": None, "end_time": None, "error": None}
+        result = {
             "status": body.get("status"),
             "start_time": body.get("startTime"),
             "end_time": body.get("endTime"),
             "error": body.get("error"),
         }
+        output = (body.get("properties") or {}).get("output")
+        if output:
+            result["output"] = output  # e.g. installPatches: counts, reboot status
+        return result

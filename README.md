@@ -51,8 +51,8 @@ cd ~/vulnops-mcp
 uv sync
 
 # 3. Configure (.env is never committed; copy your values over from your old machine)
-cp .env.example .env
-open -e .env
+[ -f .env ] || cp .env.example .env   # never overwrites an existing .env
+open -e .env                          # file name must be exactly .env (with the dot)
 
 # 4. Sign in and check every service
 az login

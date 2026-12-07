@@ -50,11 +50,20 @@ def args_fingerprint(args: Mapping[str, Any]) -> str:
     return hashlib.sha256(raw.encode()).hexdigest()
 
 
+class Approved(BaseModel):
+    """Returned by ``require_write`` once the user approved. ``preview`` is exactly the
+    preview the user saw, so the tool executes what was shown, not a recomputed plan."""
+
+    tool: str
+    preview: dict[str, Any]
+
+
 @dataclass(frozen=True)
 class _Grant:
     tool: str
     fingerprint: str
     expires_at: float
+    preview: dict[str, Any]
 
 
 class SafetyGuard:
@@ -73,11 +82,12 @@ class SafetyGuard:
 
     def require_write(
         self, tool: str, args: Mapping[str, Any], preview: dict[str, Any]
-    ) -> PendingApproval | None:
+    ) -> PendingApproval | Approved:
         """Gate a write.
 
         Returns a ``PendingApproval`` (the tool must return it and do nothing) when no
-        token was given. Returns ``None`` when a valid token was given (proceed).
+        token was given. Returns ``Approved`` (carrying the preview the user approved)
+        when a valid token was given: proceed, using ``approved.preview``.
         Raises ``SafetyRefusalError`` when writes are disabled or the token is invalid.
         """
         if not self.writes_enabled:
@@ -91,7 +101,9 @@ class SafetyGuard:
         token = args.get(CONFIRM_TOKEN_ARG)
         if not token:
             new_token = secrets.token_urlsafe(16)
-            self._grants[new_token] = _Grant(tool, fingerprint, self._clock() + TOKEN_TTL_SECONDS)
+            self._grants[new_token] = _Grant(
+                tool, fingerprint, self._clock() + TOKEN_TTL_SECONDS, dict(preview)
+            )
             return PendingApproval(tool=tool, preview=preview, confirm_token=new_token)
         grant = self._grants.pop(str(token), None)
         if grant is None:
@@ -106,7 +118,7 @@ class SafetyGuard:
                 "Nothing was changed.",
                 service="safety",
             )
-        return None
+        return Approved(tool=tool, preview=grant.preview)
 
     def _purge_expired(self) -> None:
         now = self._clock()
