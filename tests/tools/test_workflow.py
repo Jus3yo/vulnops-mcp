@@ -250,7 +250,7 @@ async def test_generate_report_writes_file(lab: Settings) -> None:
     out = await call(
         server(lab),
         "vulnops_generate_report",
-        {**WEB, "before_history_id": 5},
+        {**WEB, "before_history_id": 5, "defender_before_cves": ["CVE-2023-9999"]},
     )
     path = Path(out["path"])
     assert path.parent == Path(lab.vulnops_report_dir) and path.name.endswith("-vm-web-01.md")
@@ -259,6 +259,7 @@ async def test_generate_report_writes_file(lab: Settings) -> None:
     assert out["actions"] == 1 and "win-disable-smbv1.ps1" in md
     assert "Fixed:" in md and "CVE-2017-0144" in md
     assert "lab scan (12)" in md
+    assert "Fixed: CVE-2023-9999" in md
 
 
 @respx.mock
@@ -266,7 +267,7 @@ async def test_generate_report_without_verification(lab: Settings) -> None:
     mock_all(respx.mock)
     out = await call(server(lab), "vulnops_generate_report", WEB)
     assert out["actions"] == 0
-    assert "Not run yet" in out["markdown"]
+    assert "_Not compared" in out["markdown"]
 
 
 async def test_generate_report_hours_bounds(lab: Settings) -> None:

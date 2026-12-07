@@ -39,7 +39,8 @@ Defender CVEs as the Defender "before" list.
 6. Verify: relaunch the scan (approval), wait for completion, then \
 vulnops_verify_remediation with the before history_id and the Defender before list.
 7. Evidence and report: optionally sentinel_query_logs for the VM's update / run-command \
-events and sentinel_add_incident_comment (approval); then vulnops_generate_report.
+events and sentinel_add_incident_comment (approval); then vulnops_generate_report with the \
+before history_id and the Defender before list.
 """
 
 
@@ -198,11 +199,15 @@ def register(ctx: ToolContext) -> None:
         before_history_id: int | None = None,
         after_history_id: int | None = None,
         hours: int = 24,
+        defender_before_cves: list[str] | None = None,
     ) -> dict[str, Any]:
         """Write a Markdown report for one lab VM to the reports folder: scope, prioritized
         findings, Tenable vs Defender, approved actions from the audit log (last `hours`),
-        verification (when before_history_id and after_history_id are given) and residual
-        risk. Returns the file path and the Markdown. Changes nothing in Azure, Tenable or
+        verification and residual risk. Tenable verification needs before_history_id (an
+        earlier run; after = latest or after_history_id). Defender verification needs
+        defender_before_cves (the CVEs Defender showed before the fix), since Defender keeps
+        no history; without it the report can't say whether Defender CVEs were fixed.
+        Returns the file path and the Markdown. Changes nothing in Azure, Tenable or
         Defender; no approval needed."""
         if not 1 <= hours <= 24 * 30:
             raise ValueError("hours must be between 1 and 720.")
@@ -216,6 +221,9 @@ def register(ctx: ToolContext) -> None:
         else:
             current, t_info = await tenable_side(vm, scan_id, after_history_id)
         d, _ = await defender_side(vm, vms)
+        defender_verification = (
+            diff_keys(defender_before_cves, d) if defender_before_cves is not None else None
+        )
         items = prioritize(current, d, exposed(vm))
         now = datetime.now(UTC)
         actions = actions_from_audit(
@@ -236,6 +244,7 @@ def register(ctx: ToolContext) -> None:
             cross_check(current, d),
             actions,
             verification,
+            defender_verification,
         )
         path = write_report(Path(settings.vulnops_report_dir), vm.name, now, markdown)
         return {"path": str(path), "actions": len(actions), "markdown": markdown}

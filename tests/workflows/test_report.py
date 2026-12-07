@@ -62,7 +62,8 @@ def test_markdown_without_verification() -> None:
     assert "2026-12-07 12:00 UTC" in md
     assert "Bad / thing" in md  # pipes escaped so the table stays intact
     assert "## Actions taken (approved)\n\n_None._" in md
-    assert "Not run yet" in md
+    assert "### Tenable (network scan)\n\n_Not compared" in md
+    assert "does not say whether any Defender CVE was fixed" in md
     assert "1 medium-or-higher finding(s) remain open." in md
 
 
@@ -74,7 +75,16 @@ def test_markdown_with_verification_and_actions(tmp_path: Path) -> None:
         "new": [],
     }
     actions = [{"time": NOW.isoformat(), "tool": "azure_install_updates", "args": {"a": 1}}]
-    md = build_markdown("vm-web-01", NOW, {"VM": "x"}, PRIORITIZED, CROSS, actions, verification)
+    defender = {
+        "counts": {"fixed": 1, "still_open": 1, "new": 0},
+        "fixed": ["CVE-9"],
+        "still_open": ["CVE-8"],
+        "new": [],
+    }
+    md = build_markdown(
+        "vm-web-01", NOW, {"VM": "x"}, PRIORITIZED, CROSS, actions, verification, defender
+    )
+    assert "Fixed: CVE-9" in md and "Still open: CVE-8" in md and "New: none" in md
     assert "azure_install_updates" in md and '{"a": 1}' in md
     assert "Fixed:" in md and "No medium-or-higher findings remain open." in md
     path = write_report(tmp_path / "reports", "vm-web-01", NOW, md)
