@@ -1,0 +1,60 @@
+{
+  "info": {
+    "name": "lab scan",
+    "status": "completed",
+    "targets": "10.0.0.4",
+    "scan_start": 1800000000,
+    "scan_end": 1800000900,
+    "hostcount": 2
+  },
+  "hosts": [
+    {
+      "host_id": 2,
+      "hostname": "10.0.0.5",
+      "critical": 0,
+      "high": 0,
+      "medium": 1,
+      "low": 0,
+      "info": 5
+    },
+    {
+      "host_id": 1,
+      "hostname": "10.0.0.4",
+      "critical": 1,
+      "high": 2,
+      "medium": 3,
+      "low": 1,
+      "info": 20
+    }
+  ],
+  "vulnerabilities": [
+    {
+      "plugin_id": 19506,
+      "plugin_name": "Nessus Scan Information",
+      "plugin_family": "Settings",
+      "severity": 0,
+      "count": 2
+    },
+    {
+      "plugin_id": 97833,
+      "plugin_name": "MS17-010: Security Update for Microsoft Windows SMB Server",
+      "plugin_family": "Windows",
+      "severity": 4,
+      "count": 1
+    },
+    {
+      "plugin_id": 104743,
+      "plugin_name": "TLS Version 1.0 Protocol Detection",
+      "plugin_family": "Service detection",
+      "severity": 2,
+      "count": 3
+    },
+    {
+      "plugin_id": 42873,
+      "plugin_name": "SSL Medium Strength Cipher Suites Supported",
+      "plugin_family": "General",
+      "severity": 3,
+      "count": 2
+    }
+  ]
+}

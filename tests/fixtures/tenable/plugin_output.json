@@ -1,0 +1,46 @@
+{
+  "info": {
+    "plugindescription": {
+      "pluginname": "MS17-010",
+      "severity": 4,
+      "pluginattributes": {
+        "synopsis": "The remote Windows host is affected by multiple vulnerabilities.",
+        "description": "SMBv1 flaws.",
+        "solution": "Apply the updates in MS17-010 or disable SMBv1.",
+        "risk_information": {
+          "risk_factor": "Critical",
+          "cvss3_base_score": "8.1"
+        },
+        "ref_information": {
+          "ref": [
+            {
+              "name": "cve",
+              "values": {
+                "value": [
+                  "CVE-2017-0143",
+                  "CVE-2017-0144"
+                ]
+              }
+            },
+            {
+              "name": "msft",
+              "values": {
+                "value": [
+                  "MS17-010"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    }
+  },
+  "outputs": [
+    {
+      "plugin_output": "SMBv1 is enabled",
+      "ports": {
+        "445 / tcp / cifs": []
+      }
+    }
+  ]
+}

@@ -135,7 +135,7 @@ LLM-driven tools that can run commands on a VM or isolate a machine need guard r
 2. **Every write needs approval, two steps.** A write tool called without `confirm_token` does nothing and returns a preview: the exact action, target, and parameters, plus a single-use token that expires after 5 minutes. Only a second call with that token (after the user says yes in the client) executes. Tokens are bound to the tool name and a hash of the arguments, so a token cannot be reused for a different action. The server stores the preview with the token, and the confirmed call executes that stored preview (for example the snapshot name or the exact install settings shown), not a freshly recomputed plan. Safety checks (allow-list, honeypot) run again on the confirmed call.
 3. **Writes covered by the approval rule:** Tenable scan create and launch; Azure run command, update install, OS disk snapshot, VM start, stop, restart and deallocate; Defender AV scan, isolate and unisolate; Sentinel incident comments and updates.
 4. **Resource-group allow-list.** `VULNOPS_ALLOWED_RESOURCE_GROUPS` (comma-separated). VMs outside it are invisible to every tool and every action on them is refused.
-5. **Honeypot skip.** VMs that are lab honeypots or decoys must never be scanned, changed or isolated by this tool. A VM is treated as a honeypot when its name matches `VULNOPS_HONEYPOT_NAME_PATTERNS` (glob list, default `*honeypot*,*hpot*,*decoy*`) or it has the tag `vulnops:skip=true` / `role=honeypot`. Read tools still list them, flagged `honeypot: true`; scan and write tools refuse them with a `SafetyRefusal`. Tenable scan targets are checked against the honeypots' IPs too.
+5. **Honeypot skip.** VMs that are lab honeypots or decoys must never be scanned, changed or isolated by this tool. A VM is treated as a honeypot when its name matches `VULNOPS_HONEYPOT_NAME_PATTERNS` (glob list, default `*honeypot*,*hpot*,*decoy*`) or it has the tag `vulnops:skip=true` / `role=honeypot`. Read tools still list them, flagged `honeypot: true`; scan and write tools refuse them with a `SafetyRefusal`. Tenable scan targets are checked against the honeypots' names and IPs (private and public) too. Beyond that, a scan target must be the name or an IP of a non-honeypot VM in the allowed resource groups; ranges and other hosts are refused, and if Azure can't be read the scan is refused (fail closed). Launch re-checks the scan's stored targets.
 6. **Snapshot before change.** Remediation workflows propose an OS disk snapshot (its own approved write) before updates or scripts.
 7. **Command allow-list for run command.** Only scripts in `scripts/remediation/` (reviewed, versioned) can run, chosen by name from the folder listing (never a path). Each needs a `description` / `reboot` / `rollback` header. No free-form shell and no script parameters in v1.
 8. **Audit log.** Every tool call, including previews and refusals, is appended to `logs/audit.jsonl` with timestamp, run ID, tool, sanitized args, outcome and duration. Secrets and tokens are redacted.
@@ -177,12 +177,12 @@ Naming: `<service>_<verb>_<noun>`, snake_case. **R** = read, **W** = write (gate
 | `tenable_list_scanners` | R | Scanners available to the user (cloud or internal). |
 | `tenable_list_templates` | R | Scan templates (for example Basic Network Scan, Advanced Network Scan). |
 | `tenable_list_scans` | R | Existing scans and last status. |
-| `tenable_create_scan` | W | Create a scan for given targets, template, scanner and optional credentials. |
-| `tenable_launch_scan` | W | Launch a scan. |
+| `tenable_create_scan` | W | Create a scan (no schedule) for lab VMs given by name or IP, with template and scanner. Targets must be non-honeypot VMs in the allowed resource groups; `use_public_ip` for cloud scanners. Credentials depend on D5. |
+| `tenable_launch_scan` | W | Launch a scan after re-checking its targets against the lab VMs. |
 | `tenable_get_scan_status` | R | Status and progress of a running scan. |
 | `tenable_get_scan_results` | R | Findings summarized by severity, host and plugin, with paging. |
-| `tenable_get_host_findings` | R | Findings for one host in a scan, including plugin output and solution. |
-| `tenable_export_vulns` | R | Workbench / export API: vulnerabilities for an asset across scans. |
+| `tenable_get_host_findings` | R | Findings for one host in a scan; with `plugin_id`, the full finding: description, solution, CVEs, plugin output. |
+| `tenable_export_vulns` | R | Export API: open vulnerabilities across scans, optionally for one IP. Two calls: start the export, then fetch it by `export_uuid`. |
 
 ### 5.4 Defender for Endpoint (`defender_`)
 

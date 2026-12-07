@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 
 from vulnops_mcp import auth
 from vulnops_mcp.clients.base import ApiClient, HeaderFactory
-from vulnops_mcp.errors import UpstreamError
+from vulnops_mcp.errors import UpstreamError, VulnOpsError
 
 ARM_BASE = "https://management.azure.com"
 ARM_HOST = "management.azure.com"
@@ -59,6 +59,7 @@ class Vm(BaseModel):
     provisioning_state: str | None = None
     private_ips: list[str] = Field(default_factory=list)
     has_public_ip: bool = False
+    public_ips: list[str] = Field(default_factory=list)
     tags: dict[str, str] = Field(default_factory=dict)
     extensions: list[str] = Field(default_factory=list)
 
@@ -227,8 +228,23 @@ class AzureComputeClient:
                 ip = cfg_props.get("privateIPAddress")
                 if ip:
                     vm.private_ips.append(ip)
-                if cfg_props.get("publicIPAddress"):
+                public = cfg_props.get("publicIPAddress")
+                if public:
                     vm.has_public_ip = True
+                    address = await self._public_ip(public.get("id"))
+                    if address:
+                        vm.public_ips.append(address)
+
+    async def _public_ip(self, resource_id: Any) -> str | None:
+        """The address of a public IP resource (None if unassigned or unreadable)."""
+        if not resource_id or not str(resource_id).startswith("/subscriptions/"):
+            return None
+        try:
+            body = await self._api.get(str(resource_id), params={"api-version": NETWORK_API})
+        except VulnOpsError:
+            return None  # scan-target checks then simply don't know this address
+        address = body.get("properties", {}).get("ipAddress")
+        return str(address) if address else None
 
     # ---- update assessment (Azure Update Manager, via Resource Graph) -------------
 

@@ -14,6 +14,8 @@ ARM = "https://management.azure.com"
 RG_PATH = f"/subscriptions/{FAKE_SUB_A}/resourceGroups/rg-lab"
 VMS = f"{ARM}{RG_PATH}/providers/Microsoft.Compute/virtualMachines"
 NICS = f"{ARM}{RG_PATH}/providers/Microsoft.Network/networkInterfaces"
+PIPS = f"{ARM}{RG_PATH}/providers/Microsoft.Network/publicIPAddresses"
+WEB_PUBLIC_IP = "203.0.113.10"  # TEST-NET-3, documentation range
 
 
 def load(name: str) -> Any:
@@ -29,6 +31,9 @@ def mock_lab(router: respx.MockRouter) -> None:
     router.get(f"{VMS}/vm-web-01").mock(return_value=httpx.Response(200, json=load("vm_get.json")))
     router.get(f"{NICS}/nic-web-01").mock(
         return_value=httpx.Response(200, json=load("nic_web.json"))
+    )
+    router.get(f"{PIPS}/pip-web-01").mock(
+        return_value=httpx.Response(200, json={"properties": {"ipAddress": WEB_PUBLIC_IP}})
     )
     router.get(f"{NICS}/nic-hp-01").mock(return_value=httpx.Response(200, json=load("nic_hp.json")))
     router.post(f"{ARM}/providers/Microsoft.ResourceGraph/resources").mock(

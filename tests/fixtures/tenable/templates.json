@@ -1,0 +1,21 @@
+{
+  "templates": [
+    {
+      "uuid": "731a8e52-3ea6-a291-ec0a-d2ff0619c19d7bd788d6be818b65",
+      "name": "basic",
+      "title": "Basic Network Scan",
+      "desc": "A full system scan.",
+      "cloud_only": false
+    },
+    {
+      "uuid": "ad629e16-03b6-8c1d-cef6-ef8c9dd3c658d24bd260ef5f9e66",
+      "name": "advanced",
+      "title": "Advanced Scan",
+      "desc": "Configure everything.",
+      "cloud_only": false
+    },
+    {
+      "name": "no-uuid"
+    }
+  ]
+}
