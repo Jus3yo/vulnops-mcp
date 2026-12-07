@@ -44,8 +44,8 @@ To answer it, an agent reads the **Status** block below, the **Session Log** at 
 | 1 | Project scaffolding | CP1 Scaffolding complete | ✅ Done |
 | 2 | Connectivity (whoami) and foundations | CP2 Every service reachable or failure understood | ✅ Done |
 | 3 | Azure VM tools | CP3 VM reads + approved writes on lab VM | ✅ CP3 passed 2026-12-07 |
-| 4 | Tenable tools | CP4 Scan created, launched, results read | ⏳ In progress |
-| 5 | Defender for Endpoint tools | CP5 Machine vulns + hunting query | ⬜ |
+| 4 | Tenable tools | CP4 Scan created, launched, results read | ✅ CP4 passed 2026-12-07 |
+| 5 | Defender for Endpoint tools | CP5 Machine vulns + hunting query | ⏳ In progress |
 | 6 | Sentinel / Log Analytics tools | CP6 KQL evidence + incident comment | ⬜ |
 | 7 | Workflow tools | CP7 Full loop on one VM, report generated | ⬜ |
 | 8 | Hardening and release | CP8 v1.0.0 tagged | ⬜ |
@@ -123,8 +123,8 @@ Goal: prove every API is reachable with the agreed auth **before** building serv
 - [x] 4.6 Decide D5 (credentialed scans) and implement if allowed. Decided 2026-12-07: non-credentialed only; nothing to implement.
 
 **CP4: Tenable tools**
-- [ ] Scan of one lab VM created, launched (both approved) and polled to completion
-- [ ] Results summarized by severity
+- [x] Scan of one lab VM created, launched (both approved) and polled to completion (live 2026-12-07: internal scanner, about 14 minutes; first launch attempt exposed the never-run-scan targets bug, fixed in PR #6)
+- [x] Results summarized by severity (live 2026-12-07: 0 critical, 0 high, 2 medium (self-signed RDP certificate), 27 info)
 
 ## Phase 5: Defender for Endpoint tools
 
