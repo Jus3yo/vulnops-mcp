@@ -158,3 +158,20 @@ def test_helpers() -> None:
         validate_uuid("../x", "export_uuid")
     with pytest.raises(ValueError, match="Invalid scan_id"):
         validate_id(-1, "scan_id")
+
+
+@respx.mock
+async def test_configured_targets_from_editor() -> None:
+    respx.get(f"{TIO}/editor/scan/4").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "settings": [
+                    {"id": "text_targets", "value": "10.0.0.4, 10.0.0.5"},
+                    {"inputs": [{"id": "text_targets", "default": "10.0.0.4"}]},
+                    {"id": "text_targets", "default": 5},
+                ]
+            },
+        )
+    )
+    assert await client().configured_targets(4) == ["10.0.0.4", "10.0.0.5"]

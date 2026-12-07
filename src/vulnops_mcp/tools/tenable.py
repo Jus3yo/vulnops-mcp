@@ -270,7 +270,16 @@ def register(ctx: ToolContext) -> None:
         vms = await inventory()
         async with tenable() as client:
             details = await client.scan_details(scan_id)
-            resolved = resolve_targets(details.targets, vms, guard)
+            targets = list(
+                dict.fromkeys(await client.configured_targets(scan_id) + details.targets)
+            )
+            if not targets:
+                raise SafetyRefusalError(
+                    f"Could not read the targets of scan {scan_id}, so it was not launched "
+                    "(they can't be checked against your lab VMs).",
+                    service="safety",
+                )
+            resolved = resolve_targets(targets, vms, guard)
             preview = {
                 "action": "Launch a Tenable scan",
                 "scan_id": scan_id,

@@ -30,8 +30,8 @@ To answer it, an agent reads the **Status** block below, the **Session Log** at 
 | | |
 |---|---|
 | **Current phase** | Phase 4: Tenable tools |
-| **Current task** | 4.6 Decide D5 (credentialed scans); CP4 live check |
-| **Last completed** | 4.1-4.5 Tenable client, read tools, approved create/launch with target checks |
+| **Current task** | CP4 live check |
+| **Last completed** | Fix: `tenable_launch_scan` reads targets from the scan configuration (a never-run scan has none in its details). D5 decided |
 | **Next up** | User: push branch `phase-4/tenable`, open one PR; decide D5; CP4 live check (create, launch and read a scan of the lab VM). Then Phase 5 (Defender) |
 | **Blockers** | None. Known limit: the lab role cannot create snapshots (403 on `Microsoft.Compute/snapshots/write`) |
 | **Last updated** | 2026-12-07 |
@@ -120,7 +120,7 @@ Goal: prove every API is reachable with the agreed auth **before** building serv
 - [x] 4.3 Write tools (approval): `tenable_create_scan` (honeypot IPs rejected), `tenable_launch_scan`. Targets must be IPs/names of non-honeypot VMs in the allowed RGs (`workflows/scan_targets.py`); launch re-checks the scan's targets; fails closed if Azure can't be read.
 - [x] 4.4 `tenable_get_scan_status`, `tenable_get_scan_results` (summary by severity/host/plugin, paged)
 - [x] 4.5 `tenable_get_host_findings` (with `plugin_id`: description, solution, CVEs, output), `tenable_export_vulns` (two-step: start, then fetch by `export_uuid`)
-- [ ] 4.6 Decide D5 (credentialed scans) and implement if allowed
+- [x] 4.6 Decide D5 (credentialed scans) and implement if allowed. Decided 2026-12-07: non-credentialed only; nothing to implement.
 
 **CP4: Tenable tools**
 - [ ] Scan of one lab VM created, launched (both approved) and polled to completion
@@ -181,6 +181,7 @@ Newest first. One line per session: date, what was done, where it stopped.
 
 | Date | Phase / task | Summary |
 |---|---|---|
+| 2026-12-07 | 4.6, CP4 fix | D5: non-credentialed scans only. CP4 live: scan created with approval, but launch failed ("Give at least one target"): Tenable only reports targets in scan details after a run. Launch now reads `text_targets` from `GET /editor/scan/{id}`, refuses if none readable. |
 | 2026-12-07 | 4.1-4.5 | Tenable client and tools: list scanners/templates/scans, scan status/results, host findings, vuln export; create and launch scans with approval. Scan targets limited to non-honeypot VMs in allowed RGs (name or private/public IP). 194 tests, 99%. Next: D5 decision, CP4 live check. |
 | 2026-12-07 | CP3 | CP3 passed live from Claude Desktop: VM listed, remediation script ran after approval, `rg-prod` refused, update assessment run and read (4 updates). Snapshot blocked by the lab role (403). Lab VM is Windows Server 2025. Next: Phase 4. |
 | 2026-12-07 | 3.6 | User chose one bundle per phase. Built `azure_list_remediation_scripts` and `azure_run_remediation_script` (Run Command, scripts looked up by name in `scripts/remediation/` only, whole script in the preview, refused if changed after preview or wrong OS) and four first scripts. 149 tests, 99%. Phase 3 built; next: CP3 live checks, then Phase 4. |

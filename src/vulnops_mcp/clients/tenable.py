@@ -167,6 +167,30 @@ class TenableClient:
         status = body.get("status")
         return str(status) if status is not None else None
 
+    async def configured_targets(self, scan_id: int) -> list[str]:
+        """The targets saved in a scan's configuration.
+
+        ``GET /scans/{id}`` only reports targets after a scan has run, so a new scan looks
+        empty there. The scan editor (``GET /editor/scan/{id}``) holds the configured
+        ``text_targets`` input; its value is in ``default`` (or ``value``)."""
+        body = await self._api.get(f"/editor/scan/{validate_id(scan_id, 'scan_id')}")
+        found: list[str] = []
+
+        def walk(node: Any) -> None:
+            if isinstance(node, dict):
+                if node.get("id") == "text_targets":
+                    value = node.get("default") or node.get("value")
+                    if isinstance(value, str):
+                        found.extend(split_targets(value))
+                for child in node.values():
+                    walk(child)
+            elif isinstance(node, list):
+                for child in node:
+                    walk(child)
+
+        walk(body)
+        return list(dict.fromkeys(found))
+
     async def scan_details(self, scan_id: int) -> ScanDetails:
         body = await self._api.get(f"/scans/{validate_id(scan_id, 'scan_id')}")
         info = body.get("info") or {}

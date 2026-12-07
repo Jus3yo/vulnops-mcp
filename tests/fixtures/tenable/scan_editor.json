@@ -1,0 +1,34 @@
+{
+  "uuid": "tmpl",
+  "title": "Basic Network Scan",
+  "settings": {
+    "basic": {
+      "title": "Basic",
+      "inputs": [
+        {
+          "name": "Name",
+          "id": "name",
+          "type": "entry",
+          "default": "vulnops-cp4"
+        }
+      ],
+      "groups": [
+        {
+          "name": "general",
+          "inputs": [
+            {
+              "id": "description",
+              "default": ""
+            },
+            {
+              "name": "Targets",
+              "id": "text_targets",
+              "type": "textarea",
+              "default": "10.0.0.4"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

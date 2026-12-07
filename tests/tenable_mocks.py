@@ -26,6 +26,9 @@ def mock_tenable(router: respx.MockRouter) -> None:
     router.get(f"{TIO}/scans/12").mock(
         return_value=httpx.Response(200, json=load("scan_details.json"))
     )
+    router.get(f"{TIO}/editor/scan/12").mock(
+        return_value=httpx.Response(200, json=load("scan_editor.json"))
+    )
     router.get(f"{TIO}/scans/12/latest-status").mock(
         return_value=httpx.Response(200, json={"status": "running"})
     )

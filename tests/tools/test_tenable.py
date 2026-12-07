@@ -285,6 +285,7 @@ async def test_launch_refuses_foreign_or_changed_targets(writable: Settings) -> 
     foreign = load("scan_details.json")
     foreign["info"]["targets"] = "10.0.0.4, 192.0.2.50"
     respx.get(f"{TIO}/scans/13").mock(return_value=httpx.Response(200, json=foreign))
+    respx.get(f"{TIO}/editor/scan/13").mock(return_value=httpx.Response(200, json={}))
     srv = server(writable)
     with pytest.raises(ToolError, match=r"Not addresses of VMs.*192\.0\.2\.50"):
         await call(srv, "tenable_launch_scan", {"scan_id": 13})
@@ -298,3 +299,36 @@ async def test_launch_refuses_foreign_or_changed_targets(writable: Settings) -> 
             srv, "tenable_launch_scan", {"scan_id": 12, "confirm_token": pending["confirm_token"]}
         )
     assert not launch.called
+
+
+@respx.mock
+async def test_launch_new_scan_reads_targets_from_configuration(writable: Settings) -> None:
+    """Regression: a scan that never ran has no info.targets; use the scan editor's."""
+    mock_lab(respx.mock)
+    mock_tenable(respx.mock)
+    never_ran = load("scan_details.json")
+    never_ran["info"]["targets"] = None
+    never_ran["info"]["status"] = "empty"
+    respx.get(f"{TIO}/scans/12").mock(return_value=httpx.Response(200, json=never_ran))
+    launch = respx.post(f"{TIO}/scans/12/launch").mock(
+        return_value=httpx.Response(200, json={"scan_uuid": "inst-2"})
+    )
+    srv = server(writable)
+    pending = await call(srv, "tenable_launch_scan", {"scan_id": 12})
+    assert [t["address"] for t in pending["preview"]["targets"]] == ["10.0.0.4"]
+    await call(
+        srv, "tenable_launch_scan", {"scan_id": 12, "confirm_token": pending["confirm_token"]}
+    )
+    assert launch.call_count == 1
+
+
+@respx.mock
+async def test_launch_refused_when_targets_unreadable(writable: Settings) -> None:
+    mock_lab(respx.mock)
+    mock_tenable(respx.mock)
+    empty = load("scan_details.json")
+    empty["info"]["targets"] = ""
+    respx.get(f"{TIO}/scans/12").mock(return_value=httpx.Response(200, json=empty))
+    respx.get(f"{TIO}/editor/scan/12").mock(return_value=httpx.Response(200, json={"settings": {}}))
+    with pytest.raises(ToolError, match="Could not read the targets of scan 12"):
+        await call(server(writable), "tenable_launch_scan", {"scan_id": 12})
