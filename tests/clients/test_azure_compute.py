@@ -132,3 +132,40 @@ def test_parse_resource_id_and_minimal_vm() -> None:
     assert parse_resource_id(rid)["resourcegroups"] == "RG-Lab"
     vm = vm_from_arm({"id": rid, "name": "v1"})
     assert vm.image is None and vm.power_state is None and vm.tags == {}
+
+
+@respx.mock
+async def test_operation_status_empty_body_and_output() -> None:
+    url = f"{ARM}/subscriptions/{FAKE_SUB_A}/providers/Microsoft.Compute/locations/eastus/operations/op2"
+    respx.get(url).mock(
+        side_effect=[
+            httpx.Response(202),
+            httpx.Response(
+                200,
+                json={"status": "Succeeded", "properties": {"output": {"installedPatchCount": 3}}},
+            ),
+        ]
+    )
+    c = client()
+    assert (await c.get_operation_status(url))["status"] == "InProgress"
+    done = await c.get_operation_status(url)
+    await c.aclose()
+    assert done["output"] == {"installedPatchCount": 3}
+
+
+async def test_snapshot_requires_managed_disk() -> None:
+    vm = vm_from_arm(load("vm_list.json")["value"][1])
+    assert vm.os_disk_id is None
+    with pytest.raises(ValueError, match="no managed OS disk"):
+        await client().create_snapshot(vm, "snap-1", {})
+
+
+@respx.mock
+async def test_assess_patches_post_is_not_retried() -> None:
+    vm = vm_from_arm(load("vm_get.json"))
+    route = respx.post(f"{VMS}/vm-web-01/assessPatches").mock(
+        return_value=httpx.Response(503, json={"error": {"message": "busy"}})
+    )
+    with pytest.raises(UpstreamError, match="busy"):
+        await client().assess_patches(vm)
+    assert route.call_count == 1

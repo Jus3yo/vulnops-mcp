@@ -4,7 +4,7 @@ from typing import Any
 
 from vulnops_mcp.audit import AuditLog
 from vulnops_mcp.config import Settings
-from vulnops_mcp.safety import SafetyGuard
+from vulnops_mcp.safety import PendingApproval, SafetyGuard
 from vulnops_mcp.server import build_server
 from vulnops_mcp.tools.registry import ToolContext
 
@@ -25,9 +25,9 @@ def _register_demo(ctx: ToolContext) -> None:
     def demo_restart(vm: str, confirm_token: str | None = None) -> dict[str, Any]:
         """Demo write tool."""
         args = {"vm": vm, "confirm_token": confirm_token}
-        pending = ctx.guard.require_write("demo_restart", args, {"restart": vm})
-        if pending:
-            return pending.model_dump()
+        gate = ctx.guard.require_write("demo_restart", args, {"restart": vm})
+        if isinstance(gate, PendingApproval):
+            return gate.model_dump()
         return {"done": vm}
 
 

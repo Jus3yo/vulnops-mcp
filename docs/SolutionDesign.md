@@ -132,7 +132,7 @@ Header `X-ApiKeys: accessKey=…;secretKey=…` from `TENABLE_ACCESS_KEY` and `T
 LLM-driven tools that can run commands on a VM or isolate a machine need guard rails that do not depend on the model behaving well. **Agreed rule: read-only by default, and every write needs the user's explicit approval.**
 
 1. **Read-only by default.** With `VULNOPS_ALLOW_WRITES=false` (the default) write tools are not registered, so the model cannot see them.
-2. **Every write needs approval, two steps.** A write tool called without `confirm_token` does nothing and returns a preview: the exact action, target, and parameters, plus a single-use token that expires after 5 minutes. Only a second call with that token (after the user says yes in the client) executes. Tokens are bound to the tool name and a hash of the arguments, so a token cannot be reused for a different action.
+2. **Every write needs approval, two steps.** A write tool called without `confirm_token` does nothing and returns a preview: the exact action, target, and parameters, plus a single-use token that expires after 5 minutes. Only a second call with that token (after the user says yes in the client) executes. Tokens are bound to the tool name and a hash of the arguments, so a token cannot be reused for a different action. The server stores the preview with the token, and the confirmed call executes that stored preview (for example the snapshot name or the exact install settings shown), not a freshly recomputed plan. Safety checks (allow-list, honeypot) run again on the confirmed call.
 3. **Writes covered by the approval rule:** Tenable scan create and launch; Azure run command, update install, OS disk snapshot, VM start, stop, restart and deallocate; Defender AV scan, isolate and unisolate; Sentinel incident comments and updates.
 4. **Resource-group allow-list.** `VULNOPS_ALLOWED_RESOURCE_GROUPS` (comma-separated). VMs outside it are invisible to every tool and every action on them is refused.
 5. **Honeypot skip.** VMs that are lab honeypots or decoys must never be scanned, changed or isolated by this tool. A VM is treated as a honeypot when its name matches `VULNOPS_HONEYPOT_NAME_PATTERNS` (glob list, default `*honeypot*,*hpot*,*decoy*`) or it has the tag `vulnops:skip=true` / `role=honeypot`. Read tools still list them, flagged `honeypot: true`; scan and write tools refuse them with a `SafetyRefusal`. Tenable scan targets are checked against the honeypots' IPs too.
@@ -140,6 +140,7 @@ LLM-driven tools that can run commands on a VM or isolate a machine need guard r
 7. **Command allow-list for run command.** Only scripts in `scripts/remediation/` (reviewed, versioned) can run, chosen by name. No free-form shell in v1.
 8. **Audit log.** Every tool call, including previews and refusals, is appended to `logs/audit.jsonl` with timestamp, run ID, tool, sanitized args, outcome and duration. Secrets and tokens are redacted.
 9. **Rate limiting and retries.** Clients respect `429` / `Retry-After` and back off exponentially (max 3 retries). Writes are never retried automatically.
+10. **Credentials only go to the service's own host.** Clients send the Azure token only to `management.azure.com` (and the other configured Microsoft endpoints) and Tenable keys only to `TENABLE_BASE_URL`. Links in responses that point anywhere else (next-page links, operation status URLs) are refused.
 
 ---
 
@@ -161,10 +162,10 @@ Naming: `<service>_<verb>_<noun>`, snake_case. **R** = read, **W** = write (gate
 | `azure_list_vms` | R | VMs in allowed resource groups: name, OS, size, power state, private IP, `honeypot` flag. |
 | `azure_get_vm` | R | Details for one VM, including OS image and extensions. |
 | `azure_get_update_assessment` | R | Read the latest stored Azure Update Manager assessment (via Azure Resource Graph): missing patches by classification, most urgent first. |
-| `azure_run_update_assessment` | W | Trigger a fresh Update Manager assessment on a VM. Runs on the VM, so it needs approval. |
-| `azure_install_updates` | W | Install patches by classification or KB, with reboot policy. Long-running; returns an operation ID. |
+| `azure_run_update_assessment` | W | Trigger a fresh Update Manager assessment on a VM. Runs on the VM, so it needs approval. Returns an `operation_url`. |
+| `azure_install_updates` | W | Install patches by classification (validated per OS; default Critical + Security) or KB (Windows), reboot policy `IfRequired`/`Never`/`Always`, 1 to 4 hours. Long-running; returns an `operation_url`. |
 | `azure_run_remediation_script` | W | Run an allow-listed script from `scripts/remediation/` via Run Command. |
-| `azure_snapshot_os_disk` | W | Snapshot the OS disk before a change. |
+| `azure_snapshot_os_disk` | W | Incremental snapshot of the OS disk in the VM's resource group, named `<vm>-osdisk-<UTC time>` and tagged `created-by=vulnops-mcp`, before a change. |
 | `azure_start_vm` / `azure_stop_vm` / `azure_restart_vm` / `azure_deallocate_vm` | W | VM power actions. |
 | `azure_get_operation_status` | R | Poll a long-running ARM operation. |
 
@@ -290,6 +291,7 @@ A checkpoint is a go/no-go gate. Work does not move to the next phase until its 
 | A honeypot VM gets scanned or changed | Breaks the lab exercise or alerts other teams | Honeypot skip by name pattern and tag, checked on VM IDs and on Tenable target IPs. |
 | `az login` session expires mid-run | Calls fail with 401 | Clear `AuthError` telling the operator to run `az login`; no silent retry. |
 | Tenable scans are slow (minutes to hours) | Long conversations stall | Async pattern: launch returns immediately; a status tool polls. |
+| The lab role (Virtual Machine Contributor) cannot create snapshots (`Microsoft.Compute/snapshots/write`) | No restore point before patching | The 403 is shown verbatim; ask the range admins for snapshot rights or skip the snapshot knowingly. |
 | API throttling | Failed calls mid-workflow | Retry with backoff, page sizes, row limits on KQL. |
 | Secrets leaked to git or logs | Credential compromise | `.env` git-ignored, `.env.example` only, redaction in the audit logger, secret scanning in CI (`gitleaks`). |
 | API changes (Defender endpoint migration to `api.security.microsoft.com`) | Broken calls | Base URLs configurable; contract tests pin expected shapes. |

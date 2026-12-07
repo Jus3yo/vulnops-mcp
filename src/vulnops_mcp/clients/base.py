@@ -92,6 +92,21 @@ class ApiClient:
         json: Any = None,
         retry: bool | None = None,
     ) -> Any:
+        """Send a request and return the parsed JSON body (``None`` if empty)."""
+        response = await self.send(method, path, params=params, json=json, retry=retry)
+        return response.json() if response.content else None
+
+    async def send(
+        self,
+        method: str,
+        path: str,
+        *,
+        params: dict[str, Any] | None = None,
+        json: Any = None,
+        retry: bool | None = None,
+    ) -> httpx.Response:
+        """Send a request and return the successful response (headers included).
+        Raises a mapped ``VulnOpsError`` for any non-2xx answer."""
         method = method.upper()
         can_retry = retry if retry is not None else method in SAFE_METHODS
         attempt = 0
@@ -116,7 +131,7 @@ class ApiClient:
                 await self._sleep(delay)
                 continue
             if response.is_success:
-                return response.json() if response.content else None
+                return response
             raise map_error(response, self.service)
 
     @staticmethod
@@ -134,6 +149,9 @@ class ApiClient:
 
     async def post(self, path: str, **kwargs: Any) -> Any:
         return await self.request("POST", path, **kwargs)
+
+    async def put(self, path: str, **kwargs: Any) -> Any:
+        return await self.request("PUT", path, **kwargs)
 
     async def aclose(self) -> None:
         await self._client.aclose()

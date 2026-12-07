@@ -118,3 +118,15 @@ async def test_network_error_becomes_upstream_error() -> None:
     respx.get(f"{BASE}/x").mock(side_effect=httpx.ConnectError("no route"))
     with pytest.raises(UpstreamError, match="ConnectError"):
         await _client().get("/x")
+
+
+@respx.mock
+async def test_send_returns_headers_and_put_parses_json() -> None:
+    respx.put(f"{BASE}/thing").mock(
+        return_value=httpx.Response(201, headers={"Location": "u"}, json={"ok": True})
+    )
+    c = _client()
+    response = await c.send("put", "/thing", json={"a": 1})
+    assert response.headers["Location"] == "u"
+    assert await c.put("/thing", json={"a": 1}) == {"ok": True}
+    await c.aclose()

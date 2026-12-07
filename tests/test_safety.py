@@ -2,7 +2,13 @@ import pytest
 
 from vulnops_mcp.config import Settings
 from vulnops_mcp.errors import SafetyRefusalError
-from vulnops_mcp.safety import TOKEN_TTL_SECONDS, PendingApproval, SafetyGuard, args_fingerprint
+from vulnops_mcp.safety import (
+    TOKEN_TTL_SECONDS,
+    Approved,
+    PendingApproval,
+    SafetyGuard,
+    args_fingerprint,
+)
 
 
 class Clock:
@@ -41,9 +47,11 @@ def test_first_call_returns_preview_and_token(writable: Settings) -> None:
 def test_valid_token_allows_once(writable: Settings) -> None:
     guard = SafetyGuard(writable)
     pending = guard.require_write("azure_restart_vm", ARGS, PREVIEW)
-    assert pending is not None
+    assert isinstance(pending, PendingApproval)
     confirmed = {**ARGS, "confirm_token": pending.confirm_token}
-    assert guard.require_write("azure_restart_vm", confirmed, PREVIEW) is None
+    approved = guard.require_write("azure_restart_vm", confirmed, {"changed": True})
+    assert isinstance(approved, Approved)
+    assert approved.preview == PREVIEW  # what the user saw, not the new argument
     with pytest.raises(SafetyRefusalError, match="unknown, already used or expired"):
         guard.require_write("azure_restart_vm", confirmed, PREVIEW)
 
@@ -51,11 +59,11 @@ def test_valid_token_allows_once(writable: Settings) -> None:
 def test_token_bound_to_tool_and_args(writable: Settings) -> None:
     guard = SafetyGuard(writable)
     p1 = guard.require_write("azure_restart_vm", ARGS, PREVIEW)
-    assert p1 is not None
+    assert isinstance(p1, PendingApproval)
     with pytest.raises(SafetyRefusalError, match="different action"):
         guard.require_write("azure_stop_vm", {**ARGS, "confirm_token": p1.confirm_token}, PREVIEW)
     p2 = guard.require_write("azure_restart_vm", ARGS, PREVIEW)
-    assert p2 is not None
+    assert isinstance(p2, PendingApproval)
     other = {"vm": "vm-db-01", "resource_group": "rg-lab", "confirm_token": p2.confirm_token}
     with pytest.raises(SafetyRefusalError, match="different action"):
         guard.require_write("azure_restart_vm", other, PREVIEW)
@@ -65,7 +73,7 @@ def test_token_expires(writable: Settings) -> None:
     clock = Clock()
     guard = SafetyGuard(writable, clock=clock)
     pending = guard.require_write("azure_restart_vm", ARGS, PREVIEW)
-    assert pending is not None
+    assert isinstance(pending, PendingApproval)
     clock.now += TOKEN_TTL_SECONDS + 1
     with pytest.raises(SafetyRefusalError, match="expired"):
         guard.require_write(
