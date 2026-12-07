@@ -1,0 +1,26 @@
+{
+  "Schema": [
+    {
+      "Name": "DeviceName",
+      "Type": "String"
+    },
+    {
+      "Name": "Count",
+      "Type": "Int64"
+    }
+  ],
+  "Results": [
+    {
+      "DeviceName": "vm-web-01",
+      "Count": 3
+    },
+    {
+      "DeviceName": "vm-web-01",
+      "Count": 1
+    },
+    {
+      "DeviceName": "vm-web-01",
+      "Count": 2
+    }
+  ]
+}

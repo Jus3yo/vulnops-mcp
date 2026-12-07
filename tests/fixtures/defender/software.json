@@ -1,0 +1,23 @@
+{
+  "value": [
+    {
+      "id": "microsoft-_-edge",
+      "name": "edge",
+      "vendor": "microsoft",
+      "weaknesses": 2,
+      "publicExploit": false
+    },
+    {
+      "id": "openssl-_-openssl",
+      "name": "openssl",
+      "vendor": "openssl",
+      "weaknesses": 5,
+      "publicExploit": true
+    },
+    {
+      "id": "7zip-_-7zip",
+      "name": "7zip",
+      "vendor": "7zip"
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "value": [
+    {
+      "id": "CVE-2024-0001",
+      "name": "CVE-2024-0001",
+      "severity": "Medium",
+      "cvssV3": 5.5,
+      "publicExploit": false,
+      "exploitVerified": false,
+      "exploitInKit": false
+    },
+    {
+      "id": "CVE-2024-0002",
+      "name": "CVE-2024-0002",
+      "severity": "High",
+      "cvssV3": 7.5,
+      "publicExploit": false
+    },
+    {
+      "id": "CVE-2024-0003",
+      "name": "CVE-2024-0003",
+      "severity": "High",
+      "cvssV3": 7.0,
+      "publicExploit": true
+    },
+    {
+      "id": "CVE-2024-0004",
+      "name": "CVE-2024-0004",
+      "severity": "Critical",
+      "cvssV3": 9.8
+    }
+  ]
+}

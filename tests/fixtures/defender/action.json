@@ -1,0 +1,11 @@
+{
+  "id": "44444444-4444-4444-4444-444444444444",
+  "type": "RunAntiVirusScan",
+  "status": "Pending",
+  "machineId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "computerDnsName": "vm-web-01",
+  "requestor": "student@example.com",
+  "requestorComment": "c",
+  "creationDateTimeUtc": "2026-12-07T05:10:00Z",
+  "lastUpdateDateTimeUtc": "2026-12-07T05:10:00Z"
+}
