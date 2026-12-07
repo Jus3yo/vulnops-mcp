@@ -30,6 +30,7 @@ def summarize_scan(details: ScanDetails, limit: int = 50, offset: int = 0) -> di
         "name": details.name,
         "status": details.status,
         "targets": details.targets,
+        "history": details.history,
         "scan_start": details.scan_start,
         "scan_end": details.scan_end,
         "counts_by_severity": counts,

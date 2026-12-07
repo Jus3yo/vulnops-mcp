@@ -29,11 +29,11 @@ To answer it, an agent reads the **Status** block below, the **Session Log** at 
 
 | | |
 |---|---|
-| **Current phase** | Phase 6: Sentinel / Log Analytics tools |
-| **Current task** | CP6 live check |
-| **Last completed** | 6.1-6.4 Sentinel / Log Analytics client and tools (CP5 passed before) |
-| **Next up** | User: push branch `phase-6/sentinel`, open one PR; set SENTINEL_RESOURCE_GROUP / SENTINEL_WORKSPACE_NAME; CP6 live check. Then Phase 7 (workflow tools) |
-| **Blockers** | None. Known limits: the lab role cannot create snapshots (403); the workspace was not readable through ARM at CP2, so Sentinel incident tools may get 403 (query API works) |
+| **Current phase** | Phase 7: Workflow tools |
+| **Current task** | CP7 live check |
+| **Last completed** | 7.1-7.6 workflow tools and `vuln_cycle` prompt (CP6 passed before) |
+| **Next up** | User: push branch `phase-7/workflows`, open one PR; CP7 live check (one full cycle on the lab VM). Then Phase 8 (hardening and release) |
+| **Blockers** | None. Known limit: the lab role cannot create snapshots (403), so the plan's snapshot step is refused by Azure |
 | **Last updated** | 2026-12-07 |
 
 ## Phase overview
@@ -46,8 +46,8 @@ To answer it, an agent reads the **Status** block below, the **Session Log** at 
 | 3 | Azure VM tools | CP3 VM reads + approved writes on lab VM | ✅ CP3 passed 2026-12-07 |
 | 4 | Tenable tools | CP4 Scan created, launched, results read | ✅ CP4 passed 2026-12-07 |
 | 5 | Defender for Endpoint tools | CP5 Machine vulns + hunting query | ✅ CP5 passed 2026-12-07 |
-| 6 | Sentinel / Log Analytics tools | CP6 KQL evidence + incident comment | ⏳ In progress |
-| 7 | Workflow tools | CP7 Full loop on one VM, report generated | ⬜ |
+| 6 | Sentinel / Log Analytics tools | CP6 KQL evidence + incident comment | ✅ CP6 passed 2026-12-07 |
+| 7 | Workflow tools | CP7 Full loop on one VM, report generated | ⏳ In progress |
 | 8 | Hardening and release | CP8 v1.0.0 tagged | ⬜ |
 
 ---
@@ -147,17 +147,17 @@ Uses the path chosen at CP2 (direct API, or Advanced Hunting via Log Analytics).
 - [x] 6.4 Write tools (approval): `sentinel_add_incident_comment`, `sentinel_update_incident` (before/after preview, refused if the incident's etag changed; closing needs a classification). New setting `SENTINEL_SUBSCRIPTION_ID`.
 
 **CP6: Sentinel tools**
-- [ ] KQL returns update / run-command events for the lab VM
-- [ ] Approved comment added to a test incident
+- [x] KQL returns update / run-command events for the lab VM (live 2026-12-07: AzureActivity for the lab VM, 160 events including the update assessment and Run Command)
+- [x] Approved comment added to a test incident (live 2026-12-07). Gap found: the client reused an earlier "yes" after the token expired; Phase 7 tightens the approval and expiry wording.
 
 ## Phase 7: Workflow tools
 
-- [ ] 7.1 `workflows/cross_check.py` + `vulnops_cross_check`: Tenable vs Defender per host (both / Tenable only / Defender only)
-- [ ] 7.2 `workflows/prioritize.py` + `vulnops_prioritize`: de-dupe by CVE; rank by severity, VPR/CVSS, exploitability, exposure
-- [ ] 7.3 `workflows/plan.py` + `vulnops_plan_remediation`: ordered steps, reboot, snapshot, risk
-- [ ] 7.4 `workflows/verify.py` + `vulnops_verify_remediation`: before/after diff (fixed / open / new)
-- [ ] 7.5 `workflows/report.py` + `vulnops_generate_report`: Markdown into `reports/`
-- [ ] 7.6 MCP prompt `vuln_cycle` that walks the loop with approval points
+- [x] 7.1 `workflows/findings.py` (one finding shape, keyed by CVE) + `workflows/collect.py` + `workflows/cross_check.py` + `vulnops_cross_check`: Tenable vs Defender per host (both / Tenable only / Defender only)
+- [x] 7.2 `workflows/prioritize.py` + `vulnops_prioritize`: de-dupe by CVE; rank by severity, VPR/CVSS, exploitability, exposure
+- [x] 7.3 `workflows/plan.py` + `vulnops_plan_remediation`: ordered steps, reboot, snapshot, risk
+- [x] 7.4 `workflows/verify.py` + `vulnops_verify_remediation`: before/after diff (fixed / open / new)
+- [x] 7.5 `workflows/report.py` + `vulnops_generate_report`: Markdown into `reports/`
+- [x] 7.6 MCP prompt `vuln_cycle` that walks the loop with approval points. Also: Tenable reads take a `history_id` (earlier scan runs) for before/after; approval instructions say an earlier or expired approval never carries over.
 
 **CP7: Workflow loop**
 - [ ] One full scan → triage → remediate → verify cycle on a lab VM
@@ -181,6 +181,7 @@ Newest first. One line per session: date, what was done, where it stopped.
 
 | Date | Phase / task | Summary |
 |---|---|---|
+| 2026-12-07 | CP6, 7.1-7.6 | CP6 passed live (160 AzureActivity events for the lab VM; approved incident comment). Built workflow tools: `vulnops_cross_check`, `vulnops_prioritize` (transparent score), `vulnops_plan_remediation`, `vulnops_verify_remediation` (Tenable history runs + Defender before list), `vulnops_generate_report` (Markdown in `reports/`, actions from the audit log) and the `vuln_cycle` prompt. Tightened approval wording after the CP6 re-confirm gap. 285 tests, 99%. Next: CP7 live. |
 | 2026-12-07 | CP5, 6.1-6.4 | CP5 passed live. Built Log Analytics query client and Sentinel incidents client; `sentinel_query_logs`, `sentinel_list_incidents`, `sentinel_get_incident`; approved `sentinel_add_incident_comment` and `sentinel_update_incident`. 247 tests, 99%. Next: CP6 live. |
 | 2026-12-07 | CP4, 5.1-5.4 | CP4 passed live (scan of the lab VM, results by severity). Built Defender client and tools: lab-scoped machines, vulnerabilities, software, recommendations, Advanced Hunting (row limit), machine action status; AV scan / isolate / unisolate with approval, honeypots refused. 223 tests, 99%. Next: CP5 live. |
 | 2026-12-07 | 4.6, CP4 fix | D5: non-credentialed scans only. CP4 live: scan created with approval, but launch failed ("Give at least one target"): Tenable only reports targets in scan details after a run. Launch now reads `text_targets` from `GET /editor/scan/{id}`, refuses if none readable. |

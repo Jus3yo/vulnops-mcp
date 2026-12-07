@@ -132,7 +132,7 @@ Header `X-ApiKeys: accessKey=…;secretKey=…` from `TENABLE_ACCESS_KEY` and `T
 LLM-driven tools that can run commands on a VM or isolate a machine need guard rails that do not depend on the model behaving well. **Agreed rule: read-only by default, and every write needs the user's explicit approval.**
 
 1. **Read-only by default.** With `VULNOPS_ALLOW_WRITES=false` (the default) write tools are not registered, so the model cannot see them.
-2. **Every write needs approval, two steps.** A write tool called without `confirm_token` does nothing and returns a preview: the exact action, target, and parameters, plus a single-use token that expires after 5 minutes. Only a second call with that token (after the user says yes in the client) executes. Tokens are bound to the tool name and a hash of the arguments, so a token cannot be reused for a different action. The server stores the preview with the token, and the confirmed call executes that stored preview (for example the snapshot name or the exact install settings shown), not a freshly recomputed plan. Safety checks (allow-list, honeypot) run again on the confirmed call.
+2. **Every write needs approval, two steps.** A write tool called without `confirm_token` does nothing and returns a preview: the exact action, target, and parameters, plus a single-use token that expires after 5 minutes. Only a second call with that token (after the user says yes in the client) executes. Tokens are bound to the tool name and a hash of the arguments, so a token cannot be reused for a different action. The server stores the preview with the token, and the confirmed call executes that stored preview (for example the snapshot name or the exact install settings shown), not a freshly recomputed plan. Safety checks (allow-list, honeypot) run again on the confirmed call. The preview's instructions tell the model to ask the user about *this* preview, and say that an approval given for an earlier preview or an expired token never carries over; the expired-token error says the same (added in Phase 7 after the client re-used an earlier "yes" during CP6).
 3. **Writes covered by the approval rule:** Tenable scan create and launch; Azure run command, update install, OS disk snapshot, VM start, stop, restart and deallocate; Defender AV scan, isolate and unisolate; Sentinel incident comments and updates.
 4. **Resource-group allow-list.** `VULNOPS_ALLOWED_RESOURCE_GROUPS` (comma-separated). VMs outside it are invisible to every tool and every action on them is refused. Defender machines count as in scope only when they map to a VM in these groups. Exception: Advanced Hunting and Log Analytics KQL are tenant / workspace wide (read-only, row-limited).
 5. **Honeypot skip.** VMs that are lab honeypots or decoys must never be scanned, changed or isolated by this tool. A VM is treated as a honeypot when its name matches `VULNOPS_HONEYPOT_NAME_PATTERNS` (glob list, default `*honeypot*,*hpot*,*decoy*`) or it has the tag `vulnops:skip=true` / `role=honeypot`. Read tools still list them, flagged `honeypot: true`; scan and write tools refuse them with a `SafetyRefusal`. Tenable scan targets are checked against the honeypots' names and IPs (private and public) too. Beyond that, a scan target must be the name or an IP of a non-honeypot VM in the allowed resource groups; ranges and other hosts are refused, and if Azure can't be read the scan is refused (fail closed). Launch re-checks the scan's stored targets.
@@ -212,12 +212,19 @@ Naming: `<service>_<verb>_<noun>`, snake_case. **R** = read, **W** = write (gate
 
 | Tool / prompt | R/W | Purpose |
 |---|---|---|
-| `vulnops_cross_check` | R | Compare Tenable and Defender for the same host: found by both, Tenable only, Defender only. Highlights blind spots in either tool. |
-| `vulnops_prioritize` | R | Merge Tenable and Defender findings for a host, de-duplicate by CVE, and rank by CVSS / VPR, exploit availability and exposure. Output: a prioritized list with a recommended fix per item. |
-| `vulnops_plan_remediation` | R | Turn triage output into an ordered plan: patch classification, script or manual step, reboot needed, risk. |
-| `vulnops_verify_remediation` | R | Compare before and after scans (and Defender state): fixed, still open, new. |
-| `vulnops_generate_report` | R | Markdown report: scope, findings, actions taken, verification, residual risk. |
-| Prompt `vuln_cycle` | n/a | Guides the model through the full loop with approval points. |
+| `vulnops_cross_check` | R | Compare Tenable (one scan run) and Defender for one lab VM by CVE: found by both, Tenable only, Defender only, and Tenable checks without a CVE (which can't be matched). Shows each tool's blind spots. If Defender fails, the Tenable side is still returned with Defender's error. |
+| `vulnops_prioritize` | R | Merge Tenable and Defender findings for a VM, de-duplicate by CVE and rank with a transparent score (below). Each item lists its reasons and a recommended fix. |
+| `vulnops_plan_remediation` | R | Ordered plan: snapshot, allow-listed scripts for known findings, missing OS updates (from the Azure update assessment), manual items, restart if any step needs one, rescan. Each step names the write tool and its arguments; nothing runs (each step is its own approved write). Honeypots are refused before anything is read. |
+| `vulnops_verify_remediation` | R | Before/after diff (fixed, still open, new). Tenable: an earlier run of a scan (`history_id`) vs a later run. Defender keeps no history, so the caller passes the CVEs it showed before. |
+| `vulnops_generate_report` | R | Markdown report in `reports/<timestamp>-<vm>.md`: scope, prioritized findings, Tenable vs Defender, approved actions read from the audit log (last N hours), verification, residual risk. |
+| Prompt `vuln_cycle` | n/a | Guides the model through the full loop with approval points, and tells it never to reuse an earlier yes. |
+
+**Scan history.** `tenable_get_scan_results` lists a scan's past runs (`history_id`); the Tenable reads and the workflow tools accept `history_id` to read an earlier run, which is how "before" and "after" are compared without creating a second scan.
+
+**Priority score** (`workflows/prioritize.py`): severity points (critical 40, high 30, medium 20, low 10) + CVSS v3 × 2 (max 20) + 15 if an exploit is known + 10 if Tenable saw it over the network on a VM with a public IP + 5 if both Tenable and Defender report it. Ties break on severity, then key.
+
+**Plan rules** (`workflows/plan.py`): findings whose title or solution mention SMBv1 / MS17-010 map to `win-disable-smbv1.ps1`, TLS 1.0 / 1.1 to `win-disable-tls10-tls11.ps1` (only when the script's OS matches the VM). Defender CVEs not covered by a script are expected to close with the missing OS updates. Everything else is a manual item.
+
 
 ---
 
@@ -310,5 +317,5 @@ A checkpoint is a go/no-go gate. Work does not move to the next phase until its 
 | D4 | Language | **Agreed:** Python 3.12+ with the official MCP SDK. |
 | D8 | Tenable auth | **Agreed:** operator's own API keys in local `.env`; placeholders only in `.env.example`. |
 | D5 | Tenable credentialed scans | **Agreed (2026-12-07):** non-credentialed only. Missing patches come from Azure Update Manager; no VM admin credentials stored in Tenable. |
-| D6 | Remediation script set | **Started (3.6):** Windows Update goes through `azure_install_updates`; scripts: disable SMBv1, disable TLS 1.0/1.1, pending-reboot checks (Windows, Linux). More in Phase 7. |
+| D6 | Remediation script set | **Agreed for v1:** Windows Update goes through `azure_install_updates`; scripts: disable SMBv1, disable TLS 1.0/1.1, pending-reboot checks (Windows, Linux). The Phase 7 plan maps findings to these scripts; anything else is a manual step. |
 | D7 | GitHub hosting for the repo | Open. Local git repo for now; push to GitHub later so CI runs. |

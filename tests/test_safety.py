@@ -42,6 +42,9 @@ def test_first_call_returns_preview_and_token(writable: Settings) -> None:
     assert pending.preview == PREVIEW
     assert pending.confirm_token
     assert pending.expires_in_seconds == TOKEN_TTL_SECONDS
+    # The model must ask about THIS preview; an earlier yes never carries over.
+    assert "approve THIS preview" in pending.instructions
+    assert "earlier preview or an expired token does not count" in pending.instructions
 
 
 def test_valid_token_allows_once(writable: Settings) -> None:
@@ -75,7 +78,7 @@ def test_token_expires(writable: Settings) -> None:
     pending = guard.require_write("azure_restart_vm", ARGS, PREVIEW)
     assert isinstance(pending, PendingApproval)
     clock.now += TOKEN_TTL_SECONDS + 1
-    with pytest.raises(SafetyRefusalError, match="expired"):
+    with pytest.raises(SafetyRefusalError, match="earlier approval does not carry over"):
         guard.require_write(
             "azure_restart_vm", {**ARGS, "confirm_token": pending.confirm_token}, PREVIEW
         )
