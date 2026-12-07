@@ -52,6 +52,7 @@ def build_markdown(
     cross: dict[str, Any],
     actions: list[dict[str, Any]],
     verification: dict[str, Any] | None,
+    defender_verification: dict[str, Any] | None = None,
 ) -> str:
     lines = [
         f"# Vulnerability report: {vm_name}",
@@ -92,8 +93,9 @@ def build_markdown(
         "## Verification",
         "",
     ]
+    lines += ["### Tenable (network scan)", ""]
     if verification is None:
-        lines += ["_Not run yet: rescan, then run vulnops_verify_remediation._", ""]
+        lines += ["_Not compared: pass before_history_id (an earlier run of the scan)._", ""]
     else:
         lines += [
             _table([verification["counts"]], list(verification["counts"])),
@@ -106,6 +108,24 @@ def build_markdown(
             "New:",
             "",
             _table(verification["new"], ["key", "title", "severity"]),
+        ]
+    lines += ["### Defender (on the VM)", ""]
+    if defender_verification is None:
+        lines += [
+            "_Not compared: pass defender_before_cves (Defender keeps no history), so this "
+            "report does not say whether any Defender CVE was fixed._",
+            "",
+        ]
+    else:
+        dv = defender_verification
+        lines += [
+            _table([dv["counts"]], list(dv["counts"])),
+            f"Fixed: {', '.join(dv['fixed']) or 'none'}",
+            "",
+            f"Still open: {', '.join(dv['still_open']) or 'none'}",
+            "",
+            f"New: {', '.join(dv['new']) or 'none'}",
+            "",
         ]
     open_items = [i for i in prioritized if i["severity"] in ("critical", "high", "medium")]
     if verification is not None:
