@@ -1,0 +1,38 @@
+{
+  "tables": [
+    {
+      "name": "PrimaryResult",
+      "columns": [
+        {
+          "name": "TimeGenerated",
+          "type": "datetime"
+        },
+        {
+          "name": "OperationNameValue",
+          "type": "string"
+        },
+        {
+          "name": "Resource",
+          "type": "string"
+        }
+      ],
+      "rows": [
+        [
+          "2026-12-07T05:10:00Z",
+          "MICROSOFT.COMPUTE/VIRTUALMACHINES/RUNCOMMAND/ACTION",
+          "VM-WEB-01"
+        ],
+        [
+          "2026-12-07T05:20:00Z",
+          "MICROSOFT.COMPUTE/VIRTUALMACHINES/INSTALLPATCHES/ACTION",
+          "VM-WEB-01"
+        ],
+        [
+          "2026-12-07T05:30:00Z",
+          "MICROSOFT.COMPUTE/VIRTUALMACHINES/ASSESSPATCHES/ACTION",
+          "VM-WEB-01"
+        ]
+      ]
+    }
+  ]
+}

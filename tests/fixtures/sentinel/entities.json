@@ -1,0 +1,16 @@
+{
+  "entities": [
+    {
+      "kind": "Host",
+      "properties": {
+        "friendlyName": "vm-web-01"
+      }
+    },
+    {
+      "kind": "Account",
+      "properties": {
+        "friendlyName": "labadmin"
+      }
+    }
+  ]
+}

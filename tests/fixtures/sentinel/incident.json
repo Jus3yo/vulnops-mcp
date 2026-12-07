@@ -1,0 +1,39 @@
+{
+  "id": "/subscriptions/11111111-1111-1111-1111-111111111111/resourceGroups/rg-sec/providers/Microsoft.OperationalInsights/workspaces/ws-lab/providers/Microsoft.SecurityInsights/incidents/55555555-5555-5555-5555-555555555555",
+  "name": "55555555-5555-5555-5555-555555555555",
+  "etag": "\"etag-1\"",
+  "properties": {
+    "incidentNumber": 42,
+    "title": "Suspicious PowerShell on vm-web-01",
+    "description": "d",
+    "severity": "Medium",
+    "status": "New",
+    "owner": {
+      "objectId": null,
+      "email": null,
+      "assignedTo": null,
+      "userPrincipalName": null
+    },
+    "labels": [
+      {
+        "labelName": "lab",
+        "labelType": "User"
+      }
+    ],
+    "createdTimeUtc": "2026-12-06T10:00:00Z",
+    "lastModifiedTimeUtc": "2026-12-06T11:00:00Z",
+    "incidentUrl": "https://portal.azure.com/#incident/fake",
+    "additionalData": {
+      "alertsCount": 2,
+      "tactics": [
+        "Execution"
+      ],
+      "alertProductNames": [
+        "Microsoft Defender for Endpoint"
+      ]
+    },
+    "firstActivityTimeUtc": "2026-12-06T09:58:00Z",
+    "lastActivityTimeUtc": "2026-12-06T09:59:00Z",
+    "providerName": "Azure Sentinel"
+  }
+}
