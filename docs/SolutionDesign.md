@@ -308,6 +308,6 @@ A checkpoint is a go/no-go gate. Work does not move to the next phase until its 
 | D3 | Write policy | **Agreed:** read-only default; every write needs explicit approval through the confirm token. |
 | D4 | Language | **Agreed:** Python 3.12+ with the official MCP SDK. |
 | D8 | Tenable auth | **Agreed:** operator's own API keys in local `.env`; placeholders only in `.env.example`. |
-| D5 | Tenable credentialed scans | Open. Non-credentialed first; credentialed in Phase 4 if allowed. |
+| D5 | Tenable credentialed scans | **Agreed (2026-12-07):** non-credentialed only. Missing patches come from Azure Update Manager; no VM admin credentials stored in Tenable. |
 | D6 | Remediation script set | **Started (3.6):** Windows Update goes through `azure_install_updates`; scripts: disable SMBv1, disable TLS 1.0/1.1, pending-reboot checks (Windows, Linux). More in Phase 7. |
 | D7 | GitHub hosting for the repo | Open. Local git repo for now; push to GitHub later so CI runs. |
