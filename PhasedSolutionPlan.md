@@ -45,8 +45,8 @@ To answer it, an agent reads the **Status** block below, the **Session Log** at 
 | 2 | Connectivity (whoami) and foundations | CP2 Every service reachable or failure understood | ✅ Done |
 | 3 | Azure VM tools | CP3 VM reads + approved writes on lab VM | ✅ CP3 passed 2026-12-07 |
 | 4 | Tenable tools | CP4 Scan created, launched, results read | ✅ CP4 passed 2026-12-07 |
-| 5 | Defender for Endpoint tools | CP5 Machine vulns + hunting query | ⏳ In progress |
-| 6 | Sentinel / Log Analytics tools | CP6 KQL evidence + incident comment | ⬜ |
+| 5 | Defender for Endpoint tools | CP5 Machine vulns + hunting query | ✅ CP5 passed 2026-12-07 |
+| 6 | Sentinel / Log Analytics tools | CP6 KQL evidence + incident comment | ⏳ In progress |
 | 7 | Workflow tools | CP7 Full loop on one VM, report generated | ⬜ |
 | 8 | Hardening and release | CP8 v1.0.0 tagged | ⬜ |
 
@@ -136,8 +136,8 @@ Uses the path chosen at CP2 (direct API, or Advanced Hunting via Log Analytics).
 - [x] 5.4 Write tools (approval): `defender_run_av_scan`, `defender_isolate_machine`, `defender_unisolate_machine`. Plus `defender_get_machine_action` (read). Machines are only visible if they are lab VMs in the allowed RGs (`workflows/defender_scope.py`).
 
 **CP5: Defender tools**
-- [ ] Vulnerabilities listed for the same VM used in CP4
-- [ ] One Advanced Hunting query returns rows
+- [x] Vulnerabilities listed for the same VM used in CP4 (live 2026-12-07: 4 CVEs, 3 High / 1 Medium, from November Patch Tuesday)
+- [x] One Advanced Hunting query returns rows (live 2026-12-07: DeviceInfo for the lab VM, 5 rows)
 
 ## Phase 6: Sentinel / Log Analytics tools
 
