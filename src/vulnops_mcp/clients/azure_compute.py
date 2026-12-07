@@ -20,6 +20,8 @@ COMPUTE_API = "2024-07-01"
 SNAPSHOT_API = "2024-03-02"
 NETWORK_API = "2024-05-01"
 RESOURCE_GRAPH_API = "2022-10-01"
+# ARM VM power verbs (POST .../virtualMachines/{vm}/<verb>).
+POWER_ACTIONS = ("start", "powerOff", "restart", "deallocate")
 
 # Azure resource names: letters, digits and . _ - ( ). Anything else is rejected before it
 # reaches a URL or a Resource Graph query (prevents path and query injection).
@@ -303,6 +305,28 @@ class AzureComputeClient:
         path = self._vm_path(vm.subscription_id, vm.resource_group, vm.name)
         return await self._start_operation(
             "POST", f"{path}/installPatches", {"api-version": COMPUTE_API}, settings
+        )
+
+    async def power_action(self, vm: Vm, action: str) -> dict[str, Any]:
+        """Start, power off, restart or deallocate the VM (``action`` is the ARM verb)."""
+        if action not in POWER_ACTIONS:
+            raise ValueError(
+                f"Invalid power action {action!r}. Allowed: {', '.join(POWER_ACTIONS)}"
+            )
+        path = self._vm_path(vm.subscription_id, vm.resource_group, vm.name)
+        return await self._start_operation("POST", f"{path}/{action}", {"api-version": COMPUTE_API})
+
+    async def run_command(self, vm: Vm, command_id: str, script: list[str]) -> dict[str, Any]:
+        """Run a script on the VM with Run Command (``RunPowerShellScript`` or
+        ``RunShellScript``). Callers pass only allow-listed, approved script lines."""
+        if command_id not in ("RunPowerShellScript", "RunShellScript"):
+            raise ValueError(f"Invalid Run Command id {command_id!r}")
+        path = self._vm_path(vm.subscription_id, vm.resource_group, vm.name)
+        return await self._start_operation(
+            "POST",
+            f"{path}/runCommand",
+            {"api-version": COMPUTE_API},
+            {"commandId": command_id, "script": script},
         )
 
     async def create_snapshot(

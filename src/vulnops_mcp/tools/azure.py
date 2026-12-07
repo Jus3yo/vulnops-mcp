@@ -13,6 +13,7 @@ from typing import Any
 
 from vulnops_mcp.clients.azure_compute import AzureComputeClient, Vm
 from vulnops_mcp.errors import NotFoundError, SafetyRefusalError, VulnOpsError
+from vulnops_mcp.remediation import get_script, load_catalog, remediation_dir
 from vulnops_mcp.safety import PendingApproval
 from vulnops_mcp.tools.registry import ToolContext
 
@@ -429,3 +430,145 @@ def register(ctx: ToolContext) -> None:
                 _vm_from_preview(gate), dict(gate["install_settings"])
             )
         return {"status": "started", "executed": gate, **result}
+
+    # ---- VM power actions (task 3.5) -------------------------------------------------
+
+    def power_tool(name: str, action: str, summary: str, effect: str) -> None:
+        async def tool_fn(
+            vm_name: str,
+            resource_group: str,
+            subscription_id: str | None = None,
+            confirm_token: str | None = None,
+        ) -> dict[str, Any]:
+            args = {
+                "vm_name": vm_name,
+                "resource_group": resource_group,
+                "subscription_id": subscription_id,
+                "confirm_token": confirm_token,
+            }
+            async with compute() as client:
+                gate = await approved_target(
+                    client,
+                    name,
+                    args,
+                    lambda vm: {
+                        "action": summary,
+                        "effect": effect,
+                        "target": _target(vm),
+                    },
+                )
+                if isinstance(gate, PendingApproval):
+                    return gate.model_dump()
+                result = await client.power_action(_vm_from_preview(gate), action)
+            return {"status": "started", "executed": gate, **result}
+
+        tool_fn.__name__ = name
+        tool_fn.__doc__ = (
+            f"{summary}. {effect} The preview shows the VM's current power state. "
+            "Returns an operation_url; poll it with azure_get_operation_status.\n"
+            "NEEDS APPROVAL: the first call only returns a preview and a confirm_token. Call "
+            "again with the same arguments plus confirm_token only if the user explicitly "
+            "approves. Honeypot VMs are refused."
+        )
+        ctx.write_tool(name)(tool_fn)
+
+    power_tool(
+        "azure_start_vm",
+        "start",
+        "Start (power on) a VM",
+        "Compute billing resumes while it runs.",
+    )
+    power_tool(
+        "azure_stop_vm",
+        "powerOff",
+        "Stop (power off) a VM without releasing its hardware",
+        "The VM shuts down but is still billed for compute; use azure_deallocate_vm to "
+        "stop billing.",
+    )
+    power_tool(
+        "azure_restart_vm",
+        "restart",
+        "Restart a VM",
+        "The VM is briefly unavailable; unsaved work on it is lost.",
+    )
+    power_tool(
+        "azure_deallocate_vm",
+        "deallocate",
+        "Deallocate a VM (shut down and release its hardware)",
+        "Compute billing stops. A dynamic public IP may change when it starts again.",
+    )
+
+    # ---- remediation scripts (task 3.6) ------------------------------------------
+
+    @ctx.read_tool("azure_list_remediation_scripts")
+    async def azure_list_remediation_scripts() -> dict[str, Any]:
+        """List the allow-listed remediation scripts azure_run_remediation_script can run:
+        name, OS (Windows / Linux), what it changes, whether a reboot is needed, how to
+        roll it back, and its sha256. Scripts with a broken header are listed under
+        problems and cannot be run. Read-only; no approval needed."""
+        scripts, problems = load_catalog(remediation_dir(settings.vulnops_remediation_dir))
+        return {
+            "scripts": [s.model_dump(exclude={"lines", "command_id"}) for s in scripts.values()],
+            "problems": problems,
+        }
+
+    @ctx.write_tool("azure_run_remediation_script")
+    async def azure_run_remediation_script(
+        vm_name: str,
+        resource_group: str,
+        script_name: str,
+        subscription_id: str | None = None,
+        confirm_token: str | None = None,
+    ) -> dict[str, Any]:
+        """Run one allow-listed remediation script (see azure_list_remediation_scripts) on
+        a VM with Azure Run Command. The script must match the VM's OS. No free-form
+        commands: only files from scripts/remediation, chosen by name. Returns an
+        operation_url; azure_get_operation_status shows the script output when done.
+        NEEDS APPROVAL: the first call returns a preview with the whole script, what it
+        changes, reboot and rollback, plus a confirm_token. Call again with the same
+        arguments plus confirm_token only if the user explicitly approves. If the script
+        file changed after the preview, the run is refused. Honeypot VMs are refused."""
+        tool = "azure_run_remediation_script"
+        folder = remediation_dir(settings.vulnops_remediation_dir)
+        script = get_script(folder, script_name)
+        args = {
+            "vm_name": vm_name,
+            "resource_group": resource_group,
+            "script_name": script_name,
+            "subscription_id": subscription_id,
+            "confirm_token": confirm_token,
+        }
+
+        def preview(vm: Vm) -> dict[str, Any]:
+            if (vm.os_type or "").lower() != script.os_type.lower():
+                raise ValueError(
+                    f"{script.name} is a {script.os_type} script but '{vm.name}' runs "
+                    f"{vm.os_type or 'an unknown OS'}."
+                )
+            return {
+                "action": f"Run remediation script {script.name} with Run Command",
+                "target": _target(vm),
+                "script": script.model_dump(),
+            }
+
+        async with compute() as client:
+            gate = await approved_target(client, tool, args, preview)
+            if isinstance(gate, PendingApproval):
+                return gate.model_dump()
+            approved = gate["script"]
+            if approved["sha256"] != script.sha256:
+                raise SafetyRefusalError(
+                    f"{script.name} changed on disk after the preview. Nothing was run. "
+                    "Call again without a token to preview the current version.",
+                    service="safety",
+                )
+            result = await client.run_command(
+                _vm_from_preview(gate), approved["command_id"], list(approved["lines"])
+            )
+        return {
+            "status": "started",
+            "script_name": approved["name"],
+            "reboot": approved["reboot"],
+            "executed": {k: v for k, v in gate.items() if k != "script"},
+            **result,
+        }

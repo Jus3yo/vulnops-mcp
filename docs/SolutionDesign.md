@@ -137,7 +137,7 @@ LLM-driven tools that can run commands on a VM or isolate a machine need guard r
 4. **Resource-group allow-list.** `VULNOPS_ALLOWED_RESOURCE_GROUPS` (comma-separated). VMs outside it are invisible to every tool and every action on them is refused.
 5. **Honeypot skip.** VMs that are lab honeypots or decoys must never be scanned, changed or isolated by this tool. A VM is treated as a honeypot when its name matches `VULNOPS_HONEYPOT_NAME_PATTERNS` (glob list, default `*honeypot*,*hpot*,*decoy*`) or it has the tag `vulnops:skip=true` / `role=honeypot`. Read tools still list them, flagged `honeypot: true`; scan and write tools refuse them with a `SafetyRefusal`. Tenable scan targets are checked against the honeypots' IPs too.
 6. **Snapshot before change.** Remediation workflows propose an OS disk snapshot (its own approved write) before updates or scripts.
-7. **Command allow-list for run command.** Only scripts in `scripts/remediation/` (reviewed, versioned) can run, chosen by name. No free-form shell in v1.
+7. **Command allow-list for run command.** Only scripts in `scripts/remediation/` (reviewed, versioned) can run, chosen by name from the folder listing (never a path). Each needs a `description` / `reboot` / `rollback` header. No free-form shell and no script parameters in v1.
 8. **Audit log.** Every tool call, including previews and refusals, is appended to `logs/audit.jsonl` with timestamp, run ID, tool, sanitized args, outcome and duration. Secrets and tokens are redacted.
 9. **Rate limiting and retries.** Clients respect `429` / `Retry-After` and back off exponentially (max 3 retries). Writes are never retried automatically.
 10. **Credentials only go to the service's own host.** Clients send the Azure token only to `management.azure.com` (and the other configured Microsoft endpoints) and Tenable keys only to `TENABLE_BASE_URL`. Links in responses that point anywhere else (next-page links, operation status URLs) are refused.
@@ -164,9 +164,10 @@ Naming: `<service>_<verb>_<noun>`, snake_case. **R** = read, **W** = write (gate
 | `azure_get_update_assessment` | R | Read the latest stored Azure Update Manager assessment (via Azure Resource Graph): missing patches by classification, most urgent first. |
 | `azure_run_update_assessment` | W | Trigger a fresh Update Manager assessment on a VM. Runs on the VM, so it needs approval. Returns an `operation_url`. |
 | `azure_install_updates` | W | Install patches by classification (validated per OS; default Critical + Security) or KB (Windows), reboot policy `IfRequired`/`Never`/`Always`, 1 to 4 hours. Long-running; returns an `operation_url`. |
-| `azure_run_remediation_script` | W | Run an allow-listed script from `scripts/remediation/` via Run Command. |
+| `azure_list_remediation_scripts` | R | The allow-listed scripts: name, OS, what it changes, reboot, rollback, sha256. |
+| `azure_run_remediation_script` | W | Run an allow-listed script from `scripts/remediation/` via Run Command. The preview shows the whole script; refused if the file changed after the preview or the script's OS doesn't match the VM. |
 | `azure_snapshot_os_disk` | W | Incremental snapshot of the OS disk in the VM's resource group, named `<vm>-osdisk-<UTC time>` and tagged `created-by=vulnops-mcp`, before a change. |
-| `azure_start_vm` / `azure_stop_vm` / `azure_restart_vm` / `azure_deallocate_vm` | W | VM power actions. |
+| `azure_start_vm` / `azure_stop_vm` / `azure_restart_vm` / `azure_deallocate_vm` | W | VM power actions. Stop powers off but keeps the VM billed; deallocate stops compute billing. The preview shows the current power state and the effect. |
 | `azure_get_operation_status` | R | Poll a long-running ARM operation. |
 
 ### 5.3 Tenable (`tenable_`)
@@ -308,5 +309,5 @@ A checkpoint is a go/no-go gate. Work does not move to the next phase until its 
 | D4 | Language | **Agreed:** Python 3.12+ with the official MCP SDK. |
 | D8 | Tenable auth | **Agreed:** operator's own API keys in local `.env`; placeholders only in `.env.example`. |
 | D5 | Tenable credentialed scans | Open. Non-credentialed first; credentialed in Phase 4 if allowed. |
-| D6 | Remediation script set | Open. Start with Windows Update and a few registry hardening scripts. |
+| D6 | Remediation script set | **Started (3.6):** Windows Update goes through `azure_install_updates`; scripts: disable SMBv1, disable TLS 1.0/1.1, pending-reboot checks (Windows, Linux). More in Phase 7. |
 | D7 | GitHub hosting for the repo | Open. Local git repo for now; push to GitHub later so CI runs. |
