@@ -134,7 +134,7 @@ LLM-driven tools that can run commands on a VM or isolate a machine need guard r
 1. **Read-only by default.** With `VULNOPS_ALLOW_WRITES=false` (the default) write tools are not registered, so the model cannot see them.
 2. **Every write needs approval, two steps.** A write tool called without `confirm_token` does nothing and returns a preview: the exact action, target, and parameters, plus a single-use token that expires after 5 minutes. Only a second call with that token (after the user says yes in the client) executes. Tokens are bound to the tool name and a hash of the arguments, so a token cannot be reused for a different action. The server stores the preview with the token, and the confirmed call executes that stored preview (for example the snapshot name or the exact install settings shown), not a freshly recomputed plan. Safety checks (allow-list, honeypot) run again on the confirmed call.
 3. **Writes covered by the approval rule:** Tenable scan create and launch; Azure run command, update install, OS disk snapshot, VM start, stop, restart and deallocate; Defender AV scan, isolate and unisolate; Sentinel incident comments and updates.
-4. **Resource-group allow-list.** `VULNOPS_ALLOWED_RESOURCE_GROUPS` (comma-separated). VMs outside it are invisible to every tool and every action on them is refused.
+4. **Resource-group allow-list.** `VULNOPS_ALLOWED_RESOURCE_GROUPS` (comma-separated). VMs outside it are invisible to every tool and every action on them is refused. Defender machines count as in scope only when they map to a VM in these groups. Exception: Advanced Hunting KQL is tenant-wide (read-only, row-limited).
 5. **Honeypot skip.** VMs that are lab honeypots or decoys must never be scanned, changed or isolated by this tool. A VM is treated as a honeypot when its name matches `VULNOPS_HONEYPOT_NAME_PATTERNS` (glob list, default `*honeypot*,*hpot*,*decoy*`) or it has the tag `vulnops:skip=true` / `role=honeypot`. Read tools still list them, flagged `honeypot: true`; scan and write tools refuse them with a `SafetyRefusal`. Tenable scan targets are checked against the honeypots' names and IPs (private and public) too. Beyond that, a scan target must be the name or an IP of a non-honeypot VM in the allowed resource groups; ranges and other hosts are refused, and if Azure can't be read the scan is refused (fail closed). Launch re-checks the scan's stored targets.
 6. **Snapshot before change.** Remediation workflows propose an OS disk snapshot (its own approved write) before updates or scripts.
 7. **Command allow-list for run command.** Only scripts in `scripts/remediation/` (reviewed, versioned) can run, chosen by name from the folder listing (never a path). Each needs a `description` / `reboot` / `rollback` header. No free-form shell and no script parameters in v1.
@@ -188,14 +188,15 @@ Naming: `<service>_<verb>_<noun>`, snake_case. **R** = read, **W** = write (gate
 
 | Tool | R/W | Purpose |
 |---|---|---|
-| `defender_list_machines` | R | Onboarded machines: name, OS, health, risk and exposure level. |
+| `defender_list_machines` | R | Onboarded machines that are lab VMs in the allowed resource groups (matched by Azure resource id, or by unique VM name): name, OS, health, risk and exposure level, honeypot flag. |
 | `defender_get_machine` | R | One machine by name or ID. |
 | `defender_get_machine_vulnerabilities` | R | TVM vulnerabilities (CVE, severity, exploit available) for a machine. |
 | `defender_get_software_inventory` | R | Installed software and versions (finds the vulnerable package). |
 | `defender_get_recommendations` | R | Security recommendations for a machine. |
-| `defender_advanced_hunting` | R | Run a KQL query in Advanced Hunting (row limit enforced). |
-| `defender_run_av_scan` | W | Quick or full AV scan. |
-| `defender_isolate_machine` / `defender_unisolate_machine` | W | Network isolation for containment. |
+| `defender_advanced_hunting` | R | Run a KQL query in Advanced Hunting (row limit enforced, max 1000). Hunting is tenant-wide and is not filtered by the allow-list; the tool tells the model to filter on the lab DeviceName. |
+| `defender_get_machine_action` | R | Status of an AV scan / isolate / unisolate request by `action_id`. |
+| `defender_run_av_scan` | W | Quick or full AV scan. Honeypots refused. |
+| `defender_isolate_machine` / `defender_unisolate_machine` | W | Network isolation for containment (Full default; preview warns that RDP/SSH are cut). Honeypots refused. |
 
 ### 5.5 Sentinel / Log Analytics (`sentinel_`)
 

@@ -1,0 +1,18 @@
+{
+  "value": [
+    {
+      "id": "va-_-microsoft-_-edge",
+      "recommendationName": "Update Microsoft Edge",
+      "productName": "edge",
+      "severityScore": 3.1,
+      "remediationType": "Update",
+      "recommendedVersion": "131.0"
+    },
+    {
+      "id": "scid-2000",
+      "recommendationName": "Disable SMBv1",
+      "severityScore": 8.2,
+      "remediationType": "ConfigurationChange"
+    }
+  ]
+}

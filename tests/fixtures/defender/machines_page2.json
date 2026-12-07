@@ -1,0 +1,13 @@
+{
+  "value": [
+    {
+      "id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "computerDnsName": "vm-honeypot-01.internal.example",
+      "osPlatform": "Linux",
+      "healthStatus": "Active"
+    },
+    {
+      "computerDnsName": "no-id"
+    }
+  ]
+}

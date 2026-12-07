@@ -1,0 +1,22 @@
+{
+  "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "computerDnsName": "vm-web-01",
+  "osPlatform": "WindowsServer2022",
+  "osVersion": "10.0.20348",
+  "healthStatus": "Active",
+  "onboardingStatus": "Onboarded",
+  "riskScore": "Medium",
+  "exposureLevel": "Medium",
+  "lastSeen": "2026-12-07T05:00:00Z",
+  "lastIpAddress": "10.0.0.4",
+  "lastExternalIpAddress": "203.0.113.10",
+  "machineTags": [
+    "lab"
+  ],
+  "vmMetadata": {
+    "vmId": "vm-guid-1",
+    "cloudProvider": "Azure",
+    "resourceId": "/subscriptions/11111111-1111-1111-1111-111111111111/resourceGroups/rg-lab/providers/Microsoft.Compute/virtualMachines/vm-web-01",
+    "subscriptionId": "11111111-1111-1111-1111-111111111111"
+  }
+}

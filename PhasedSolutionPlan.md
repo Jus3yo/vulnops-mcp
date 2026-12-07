@@ -29,10 +29,10 @@ To answer it, an agent reads the **Status** block below, the **Session Log** at 
 
 | | |
 |---|---|
-| **Current phase** | Phase 4: Tenable tools |
-| **Current task** | CP4 live check |
-| **Last completed** | Fix: `tenable_launch_scan` reads targets from the scan configuration (a never-run scan has none in its details). D5 decided |
-| **Next up** | User: push branch `phase-4/tenable`, open one PR; decide D5; CP4 live check (create, launch and read a scan of the lab VM). Then Phase 5 (Defender) |
+| **Current phase** | Phase 5: Defender for Endpoint tools |
+| **Current task** | CP5 live check |
+| **Last completed** | 5.1-5.4 Defender client and tools (CP4 passed before) |
+| **Next up** | User: push branch `phase-5/defender`, open one PR; CP5 live check (lab VM's vulnerabilities in Defender, one hunting query). Then Phase 6 (Sentinel) |
 | **Blockers** | None. Known limit: the lab role cannot create snapshots (403 on `Microsoft.Compute/snapshots/write`) |
 | **Last updated** | 2026-12-07 |
 
@@ -44,8 +44,8 @@ To answer it, an agent reads the **Status** block below, the **Session Log** at 
 | 1 | Project scaffolding | CP1 Scaffolding complete | ✅ Done |
 | 2 | Connectivity (whoami) and foundations | CP2 Every service reachable or failure understood | ✅ Done |
 | 3 | Azure VM tools | CP3 VM reads + approved writes on lab VM | ✅ CP3 passed 2026-12-07 |
-| 4 | Tenable tools | CP4 Scan created, launched, results read | ⏳ In progress |
-| 5 | Defender for Endpoint tools | CP5 Machine vulns + hunting query | ⬜ |
+| 4 | Tenable tools | CP4 Scan created, launched, results read | ✅ CP4 passed 2026-12-07 |
+| 5 | Defender for Endpoint tools | CP5 Machine vulns + hunting query | ⏳ In progress |
 | 6 | Sentinel / Log Analytics tools | CP6 KQL evidence + incident comment | ⬜ |
 | 7 | Workflow tools | CP7 Full loop on one VM, report generated | ⬜ |
 | 8 | Hardening and release | CP8 v1.0.0 tagged | ⬜ |
@@ -123,17 +123,17 @@ Goal: prove every API is reachable with the agreed auth **before** building serv
 - [x] 4.6 Decide D5 (credentialed scans) and implement if allowed. Decided 2026-12-07: non-credentialed only; nothing to implement.
 
 **CP4: Tenable tools**
-- [ ] Scan of one lab VM created, launched (both approved) and polled to completion
-- [ ] Results summarized by severity
+- [x] Scan of one lab VM created, launched (both approved) and polled to completion (live 2026-12-07: internal scanner, about 14 minutes; first launch attempt exposed the never-run-scan targets bug, fixed in PR #6)
+- [x] Results summarized by severity (live 2026-12-07: 0 critical, 0 high, 2 medium (self-signed RDP certificate), 27 info)
 
 ## Phase 5: Defender for Endpoint tools
 
 Uses the path chosen at CP2 (direct API, or Advanced Hunting via Log Analytics).
 
-- [ ] 5.1 `clients/defender.py`: machines, machine vulnerabilities, software, recommendations, advanced hunting
-- [ ] 5.2 Read tools: `defender_list_machines`, `defender_get_machine`, `defender_get_machine_vulnerabilities`
-- [ ] 5.3 `defender_get_software_inventory`, `defender_get_recommendations`, `defender_advanced_hunting` (row limit)
-- [ ] 5.4 Write tools (approval): `defender_run_av_scan`, `defender_isolate_machine`, `defender_unisolate_machine`
+- [x] 5.1 `clients/defender.py` (direct API, since Defender worked with az login at CP2): machines, machine vulnerabilities, software, recommendations, advanced hunting
+- [x] 5.2 Read tools: `defender_list_machines`, `defender_get_machine`, `defender_get_machine_vulnerabilities`
+- [x] 5.3 `defender_get_software_inventory`, `defender_get_recommendations`, `defender_advanced_hunting` (row limit)
+- [x] 5.4 Write tools (approval): `defender_run_av_scan`, `defender_isolate_machine`, `defender_unisolate_machine`. Plus `defender_get_machine_action` (read). Machines are only visible if they are lab VMs in the allowed RGs (`workflows/defender_scope.py`).
 
 **CP5: Defender tools**
 - [ ] Vulnerabilities listed for the same VM used in CP4
@@ -181,6 +181,7 @@ Newest first. One line per session: date, what was done, where it stopped.
 
 | Date | Phase / task | Summary |
 |---|---|---|
+| 2026-12-07 | CP4, 5.1-5.4 | CP4 passed live (scan of the lab VM, results by severity). Built Defender client and tools: lab-scoped machines, vulnerabilities, software, recommendations, Advanced Hunting (row limit), machine action status; AV scan / isolate / unisolate with approval, honeypots refused. 223 tests, 99%. Next: CP5 live. |
 | 2026-12-07 | 4.6, CP4 fix | D5: non-credentialed scans only. CP4 live: scan created with approval, but launch failed ("Give at least one target"): Tenable only reports targets in scan details after a run. Launch now reads `text_targets` from `GET /editor/scan/{id}`, refuses if none readable. |
 | 2026-12-07 | 4.1-4.5 | Tenable client and tools: list scanners/templates/scans, scan status/results, host findings, vuln export; create and launch scans with approval. Scan targets limited to non-honeypot VMs in allowed RGs (name or private/public IP). 194 tests, 99%. Next: D5 decision, CP4 live check. |
 | 2026-12-07 | CP3 | CP3 passed live from Claude Desktop: VM listed, remediation script ran after approval, `rg-prod` refused, update assessment run and read (4 updates). Snapshot blocked by the lab role (403). Lab VM is Windows Server 2025. Next: Phase 4. |
