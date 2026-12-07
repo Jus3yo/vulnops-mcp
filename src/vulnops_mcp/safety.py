@@ -38,8 +38,11 @@ class PendingApproval(BaseModel):
     confirm_token: str
     expires_in_seconds: int = TOKEN_TTL_SECONDS
     instructions: str = (
-        "Nothing has been changed. Show this preview to the user. Only if they explicitly "
-        "approve, call the same tool again with the same arguments plus this confirm_token."
+        "Nothing has been changed. Show this preview to the user and ask them to approve "
+        "THIS preview. Only after they explicitly approve it, call the same tool again with "
+        "the same arguments plus this confirm_token. An approval the user gave for an "
+        "earlier preview or an expired token does not count: if this token expires, get a "
+        "new preview and ask the user again."
     )
 
 
@@ -108,8 +111,10 @@ class SafetyGuard:
         grant = self._grants.pop(str(token), None)
         if grant is None:
             raise SafetyRefusalError(
-                "confirm_token is unknown, already used or expired. Call the tool again "
-                "without a token to get a fresh preview.",
+                "confirm_token is unknown, already used or expired. Nothing was changed. "
+                "Call the tool again without a token to get a fresh preview, show it to the "
+                "user and wait for them to approve it again; an earlier approval does not "
+                "carry over to a new preview.",
                 service="safety",
             )
         if grant.tool != tool or grant.fingerprint != fingerprint:

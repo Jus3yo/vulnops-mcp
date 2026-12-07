@@ -49,6 +49,8 @@ class Settings(BaseSettings):
     vulnops_audit_log: str = "logs/audit.jsonl"
     # Folder of allow-listed Run Command scripts. Empty = the repo's scripts/remediation.
     vulnops_remediation_dir: str = ""
+    # Where vulnops_generate_report writes Markdown reports (git-ignored).
+    vulnops_report_dir: str = "reports"
     vulnops_log_level: str = "INFO"
 
     @field_validator(

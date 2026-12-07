@@ -175,3 +175,29 @@ async def test_configured_targets_from_editor() -> None:
         )
     )
     assert await client().configured_targets(4) == ["10.0.0.4", "10.0.0.5"]
+
+
+@respx.mock
+async def test_history_id_selects_an_earlier_run() -> None:
+    mock_tenable(respx.mock)
+    body = load("scan_details.json")
+    body["history"] = [
+        {"history_id": 5, "status": "completed", "creation_date": 1, "last_modification_date": 2},
+        {"status": "aborted"},  # no id: dropped
+    ]
+    respx.get(f"{TIO}/scans/12").mock(return_value=httpx.Response(200, json=body))
+    c = client()
+    details = await c.scan_details(12, history_id=5)
+    assert respx.calls.last.request.url.params["history_id"] == "5"
+    assert details.history == [
+        {"history_id": 5, "status": "completed", "created": 1, "modified": 2}
+    ]
+    await c.host_details(12, 1, history_id=5)
+    assert respx.calls.last.request.url.params["history_id"] == "5"
+    await c.plugin_output(12, 1, 97833, history_id=5)
+    assert respx.calls.last.request.url.params["history_id"] == "5"
+    await c.scan_details(12)
+    assert "history_id" not in respx.calls.last.request.url.params
+    with pytest.raises(ValueError, match="Invalid history_id"):
+        await c.scan_details(12, history_id=-1)
+    await c.aclose()

@@ -89,11 +89,17 @@ class ScanDetails(BaseModel):
     host_count: int | None = None
     hosts: list[ScanHost] = Field(default_factory=list)
     vulnerabilities: list[ScanVuln] = Field(default_factory=list)
+    # Past runs of this scan (newest last as Tenable returns them): history_id, status, time.
+    history: list[dict[str, Any]] = Field(default_factory=list)
 
 
 def split_targets(text: str | None) -> list[str]:
     """Tenable stores targets as one string separated by commas, spaces or newlines."""
     return [t for t in re.split(r"[,\s]+", text or "") if t]
+
+
+def _history(history_id: int | None) -> dict[str, Any] | None:
+    return {"history_id": validate_id(history_id, "history_id")} if history_id is not None else None
 
 
 def _int(value: Any) -> int:
@@ -191,8 +197,10 @@ class TenableClient:
         walk(body)
         return list(dict.fromkeys(found))
 
-    async def scan_details(self, scan_id: int) -> ScanDetails:
-        body = await self._api.get(f"/scans/{validate_id(scan_id, 'scan_id')}")
+    async def scan_details(self, scan_id: int, history_id: int | None = None) -> ScanDetails:
+        body = await self._api.get(
+            f"/scans/{validate_id(scan_id, 'scan_id')}", params=_history(history_id)
+        )
         info = body.get("info") or {}
         return ScanDetails(
             id=scan_id,
@@ -226,11 +234,24 @@ class TenableClient:
                 for v in body.get("vulnerabilities") or []
                 if v.get("plugin_id") is not None
             ],
+            history=[
+                {
+                    "history_id": h.get("history_id"),
+                    "status": h.get("status"),
+                    "created": h.get("creation_date"),
+                    "modified": h.get("last_modification_date"),
+                }
+                for h in body.get("history") or []
+                if h.get("history_id") is not None
+            ],
         )
 
-    async def host_details(self, scan_id: int, host_id: int) -> dict[str, Any]:
+    async def host_details(
+        self, scan_id: int, host_id: int, history_id: int | None = None
+    ) -> dict[str, Any]:
         body = await self._api.get(
-            f"/scans/{validate_id(scan_id, 'scan_id')}/hosts/{validate_id(host_id, 'host_id')}"
+            f"/scans/{validate_id(scan_id, 'scan_id')}/hosts/{validate_id(host_id, 'host_id')}",
+            params=_history(history_id),
         )
         info = body.get("info") or {}
         return {
@@ -254,11 +275,14 @@ class TenableClient:
             ],
         }
 
-    async def plugin_output(self, scan_id: int, host_id: int, plugin_id: int) -> dict[str, Any]:
+    async def plugin_output(
+        self, scan_id: int, host_id: int, plugin_id: int, history_id: int | None = None
+    ) -> dict[str, Any]:
         """One finding on one host: description, solution, risk and the plugin output."""
         body = await self._api.get(
             f"/scans/{validate_id(scan_id, 'scan_id')}/hosts/{validate_id(host_id, 'host_id')}"
-            f"/plugins/{validate_id(plugin_id, 'plugin_id')}"
+            f"/plugins/{validate_id(plugin_id, 'plugin_id')}",
+            params=_history(history_id),
         )
         desc = (body.get("info") or {}).get("plugindescription") or {}
         attrs = desc.get("pluginattributes") or {}

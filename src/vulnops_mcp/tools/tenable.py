@@ -110,26 +110,28 @@ def register(ctx: ToolContext) -> None:
 
     @ctx.read_tool("tenable_get_scan_results")
     async def tenable_get_scan_results(
-        scan_id: int, limit: int = 50, offset: int = 0
+        scan_id: int, history_id: int | None = None, limit: int = 50, offset: int = 0
     ) -> dict[str, Any]:
         """Results of a scan: counts by severity, hosts (worst first, with host_id for
         tenable_get_host_findings) and findings by plugin, most severe first, paged.
-        Read-only; no approval needed."""
+        Latest run by default; `history` lists past runs, and history_id reads one of
+        them (for before/after comparisons). Read-only; no approval needed."""
         async with tenable() as client:
-            details = await client.scan_details(scan_id)
+            details = await client.scan_details(scan_id, history_id)
         return summarize_scan(details, limit, offset)
 
     @ctx.read_tool("tenable_get_host_findings")
     async def tenable_get_host_findings(
-        scan_id: int, host_id: int, plugin_id: int | None = None
+        scan_id: int, host_id: int, plugin_id: int | None = None, history_id: int | None = None
     ) -> dict[str, Any]:
         """Findings for one host in a scan (host_id from tenable_get_scan_results), most
         severe first. With plugin_id: the full finding instead, with description,
-        solution, CVEs, CVSS and the plugin output. Read-only; no approval needed."""
+        solution, CVEs, CVSS and the plugin output. history_id reads an earlier run of
+        the scan (default: latest). Read-only; no approval needed."""
         async with tenable() as client:
             if plugin_id is not None:
-                return await client.plugin_output(scan_id, host_id, plugin_id)
-            host = await client.host_details(scan_id, host_id)
+                return await client.plugin_output(scan_id, host_id, plugin_id, history_id)
+            host = await client.host_details(scan_id, host_id, history_id)
         rank = {"critical": 0, "high": 1, "medium": 2, "low": 3, "info": 4}
         host["vulnerabilities"].sort(key=lambda v: (rank.get(v["severity"], 5), -v["count"]))
         return host

@@ -108,6 +108,19 @@ async def test_results_and_host_findings(lab: Settings) -> None:
 
 
 @respx.mock
+async def test_results_for_an_earlier_run(lab: Settings) -> None:
+    mock_tenable(respx.mock)
+    srv = server(lab)
+    await call(srv, "tenable_get_scan_results", {"scan_id": 12, "history_id": 5})
+    assert respx.calls.last.request.url.params["history_id"] == "5"
+    await call(srv, "tenable_get_host_findings", {"scan_id": 12, "host_id": 1, "history_id": 5})
+    assert respx.calls.last.request.url.params["history_id"] == "5"
+    args = {"scan_id": 12, "host_id": 1, "plugin_id": 97833, "history_id": 5}
+    await call(srv, "tenable_get_host_findings", args)
+    assert respx.calls.last.request.url.params["history_id"] == "5"
+
+
+@respx.mock
 async def test_export_two_steps(lab: Settings) -> None:
     start = respx.post(f"{TIO}/vulns/export").mock(
         return_value=httpx.Response(200, json={"export_uuid": EXPORT_UUID})
