@@ -316,6 +316,19 @@ class AzureComputeClient:
         path = self._vm_path(vm.subscription_id, vm.resource_group, vm.name)
         return await self._start_operation("POST", f"{path}/{action}", {"api-version": COMPUTE_API})
 
+    async def run_command(self, vm: Vm, command_id: str, script: list[str]) -> dict[str, Any]:
+        """Run a script on the VM with Run Command (``RunPowerShellScript`` or
+        ``RunShellScript``). Callers pass only allow-listed, approved script lines."""
+        if command_id not in ("RunPowerShellScript", "RunShellScript"):
+            raise ValueError(f"Invalid Run Command id {command_id!r}")
+        path = self._vm_path(vm.subscription_id, vm.resource_group, vm.name)
+        return await self._start_operation(
+            "POST",
+            f"{path}/runCommand",
+            {"api-version": COMPUTE_API},
+            {"commandId": command_id, "script": script},
+        )
+
     async def create_snapshot(
         self, vm: Vm, snapshot_name: str, tags: dict[str, str]
     ) -> dict[str, Any]:

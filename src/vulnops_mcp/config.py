@@ -44,6 +44,8 @@ class Settings(BaseSettings):
         default_factory=lambda: ["*honeypot*", "*hpot*", "*decoy*"]
     )
     vulnops_audit_log: str = "logs/audit.jsonl"
+    # Folder of allow-listed Run Command scripts. Empty = the repo's scripts/remediation.
+    vulnops_remediation_dir: str = ""
     vulnops_log_level: str = "INFO"
 
     @field_validator(
