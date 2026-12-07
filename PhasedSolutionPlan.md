@@ -30,9 +30,9 @@ To answer it, an agent reads the **Status** block below, the **Session Log** at 
 | | |
 |---|---|
 | **Current phase** | Phase 3: Azure VM tools |
-| **Current task** | 3.5 VM power write tools (next to build); CP3 live write checks pending |
-| **Last completed** | 3.4 Azure write tools: update assessment, OS disk snapshot, install updates (approval required) |
-| **Next up** | User: push branch `phase-3/3.4-azure-patch-writes` and open a PR; recreate the lab VM as Windows Server 2022 (Update Manager does not assess Windows 11); then live CP3 write checks with `VULNOPS_ALLOW_WRITES=true`. Agent: 3.5 |
+| **Current task** | 3.6 `azure_run_remediation_script` (next to build); CP3 live write checks pending |
+| **Last completed** | 3.5 VM power tools: start, stop, restart, deallocate (approval required). 3.4 merged (PR #3) |
+| **Next up** | User: push branch `phase-3/3.5-azure-power` and open a PR; recreate the lab VM as Windows Server 2022 (Update Manager does not assess Windows 11); then live CP3 write checks with `VULNOPS_ALLOW_WRITES=true`. Agent: 3.6 |
 | **Blockers** | Lab VM is Windows 11 (not assessed by Update Manager). Unknown whether the lab role may create snapshots |
 | **Last updated** | 2026-12-07 |
 
@@ -104,7 +104,7 @@ Goal: prove every API is reachable with the agreed auth **before** building serv
 - [x] 3.2 Read tools: `azure_list_vms` (honeypot flag, paging, per-subscription errors), `azure_get_vm`, `azure_get_operation_status`. Also: tool errors now reach the model with the real message (`as_tool_errors`), instead of the SDK's generic text.
 - [x] 3.3 `azure_get_update_assessment`: reads the latest stored Update Manager result via Azure Resource Graph (read-only), patches most urgent first
 - [x] 3.4 Write tools (approval): `azure_run_update_assessment` (triggers a fresh assessment on the VM), `azure_snapshot_os_disk`, `azure_install_updates`. The approval gate now stores the preview and the confirmed call executes it; honeypot and allow-list checks run again on the confirmed call.
-- [ ] 3.5 Write tools (approval): `azure_start_vm`, `azure_stop_vm`, `azure_restart_vm`, `azure_deallocate_vm`
+- [x] 3.5 Write tools (approval): `azure_start_vm`, `azure_stop_vm`, `azure_restart_vm`, `azure_deallocate_vm`. Preview shows the current power state and the effect (billing, IP change).
 - [ ] 3.6 `azure_run_remediation_script` (approval, allow-listed scripts only) + first scripts in `scripts/remediation/`
 
 **CP3: Azure VM tools**
@@ -181,6 +181,7 @@ Newest first. One line per session: date, what was done, where it stopped.
 
 | Date | Phase / task | Summary |
 |---|---|---|
+| 2026-12-07 | 3.5 | 3.4 merged (PR #3). Built `azure_start_vm`, `azure_stop_vm` (powerOff, still billed), `azure_restart_vm`, `azure_deallocate_vm` (billing stops): same preview + `confirm_token` gate, honeypot refused, no retries. 131 tests, 99%. Next: user pushes 3.5; agent 3.6 remediation scripts. |
 | 2026-12-07 | 3.4, CP3 (partial) | Lab VM created (Windows 11, joins the range VNet). `azure_list_vms` returned it from Claude Desktop (live read ok). Built `azure_run_update_assessment`, `azure_snapshot_os_disk`, `azure_install_updates`: preview + `confirm_token`, preview stored with the token and executed as shown, honeypot re-checked on confirm, no retries. 122 tests, 99%. Next: user pushes, recreates VM as Windows Server 2022, live CP3 writes; agent 3.5. |
 | 2026-12-02 | 2.6, CP2, 3.2 fix | Mac set up; whoami ok from Claude Desktop; CP2 passed. `azure_list_vms` returned 0 (no VM yet), which exposed that a missing resource group was silently treated as empty: now reported as `ResourceGroupNotFound` in `errors`. `.gitignore` also blocks `env` / `.env.txt`. Next: 3.4. |
 | 2026-12-02 | Phase 2.6 prep, Phase 3, 3.1–3.3 | macOS setup in README. Azure compute client and read tools (`azure_list_vms`, `azure_get_vm`, `azure_get_update_assessment`, `azure_get_operation_status`). Fixed: errors and refusals were hidden behind the SDK's generic message. 95 tests, 99%. Next: user runs 2.6 + live read check on the Mac, then 3.4 write tools. |

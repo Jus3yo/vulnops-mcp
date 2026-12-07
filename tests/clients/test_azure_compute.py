@@ -169,3 +169,9 @@ async def test_assess_patches_post_is_not_retried() -> None:
     with pytest.raises(UpstreamError, match="busy"):
         await client().assess_patches(vm)
     assert route.call_count == 1
+
+
+async def test_power_action_rejects_unknown_verb() -> None:
+    vm = vm_from_arm(load("vm_get.json"))
+    with pytest.raises(ValueError, match="Invalid power action"):
+        await client().power_action(vm, "delete")

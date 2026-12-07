@@ -166,7 +166,7 @@ Naming: `<service>_<verb>_<noun>`, snake_case. **R** = read, **W** = write (gate
 | `azure_install_updates` | W | Install patches by classification (validated per OS; default Critical + Security) or KB (Windows), reboot policy `IfRequired`/`Never`/`Always`, 1 to 4 hours. Long-running; returns an `operation_url`. |
 | `azure_run_remediation_script` | W | Run an allow-listed script from `scripts/remediation/` via Run Command. |
 | `azure_snapshot_os_disk` | W | Incremental snapshot of the OS disk in the VM's resource group, named `<vm>-osdisk-<UTC time>` and tagged `created-by=vulnops-mcp`, before a change. |
-| `azure_start_vm` / `azure_stop_vm` / `azure_restart_vm` / `azure_deallocate_vm` | W | VM power actions. |
+| `azure_start_vm` / `azure_stop_vm` / `azure_restart_vm` / `azure_deallocate_vm` | W | VM power actions. Stop powers off but keeps the VM billed; deallocate stops compute billing. The preview shows the current power state and the effect. |
 | `azure_get_operation_status` | R | Poll a long-running ARM operation. |
 
 ### 5.3 Tenable (`tenable_`)

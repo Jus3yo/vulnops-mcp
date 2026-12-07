@@ -429,3 +429,70 @@ def register(ctx: ToolContext) -> None:
                 _vm_from_preview(gate), dict(gate["install_settings"])
             )
         return {"status": "started", "executed": gate, **result}
+
+    # ---- VM power actions (task 3.5) -------------------------------------------------
+
+    def power_tool(name: str, action: str, summary: str, effect: str) -> None:
+        async def tool_fn(
+            vm_name: str,
+            resource_group: str,
+            subscription_id: str | None = None,
+            confirm_token: str | None = None,
+        ) -> dict[str, Any]:
+            args = {
+                "vm_name": vm_name,
+                "resource_group": resource_group,
+                "subscription_id": subscription_id,
+                "confirm_token": confirm_token,
+            }
+            async with compute() as client:
+                gate = await approved_target(
+                    client,
+                    name,
+                    args,
+                    lambda vm: {
+                        "action": summary,
+                        "effect": effect,
+                        "target": _target(vm),
+                    },
+                )
+                if isinstance(gate, PendingApproval):
+                    return gate.model_dump()
+                result = await client.power_action(_vm_from_preview(gate), action)
+            return {"status": "started", "executed": gate, **result}
+
+        tool_fn.__name__ = name
+        tool_fn.__doc__ = (
+            f"{summary}. {effect} The preview shows the VM's current power state. "
+            "Returns an operation_url; poll it with azure_get_operation_status.\n"
+            "NEEDS APPROVAL: the first call only returns a preview and a confirm_token. Call "
+            "again with the same arguments plus confirm_token only if the user explicitly "
+            "approves. Honeypot VMs are refused."
+        )
+        ctx.write_tool(name)(tool_fn)
+
+    power_tool(
+        "azure_start_vm",
+        "start",
+        "Start (power on) a VM",
+        "Compute billing resumes while it runs.",
+    )
+    power_tool(
+        "azure_stop_vm",
+        "powerOff",
+        "Stop (power off) a VM without releasing its hardware",
+        "The VM shuts down but is still billed for compute; use azure_deallocate_vm to "
+        "stop billing.",
+    )
+    power_tool(
+        "azure_restart_vm",
+        "restart",
+        "Restart a VM",
+        "The VM is briefly unavailable; unsaved work on it is lost.",
+    )
+    power_tool(
+        "azure_deallocate_vm",
+        "deallocate",
+        "Deallocate a VM (shut down and release its hardware)",
+        "Compute billing stops. A dynamic public IP may change when it starts again.",
+    )
