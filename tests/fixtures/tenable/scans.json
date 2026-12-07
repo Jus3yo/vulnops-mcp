@@ -1,0 +1,24 @@
+{
+  "folders": [],
+  "scans": [
+    {
+      "id": 11,
+      "uuid": "s-11",
+      "name": "old scan",
+      "status": "completed",
+      "enabled": false,
+      "last_modification_date": 1700000000
+    },
+    {
+      "id": 12,
+      "uuid": "s-12",
+      "name": "new scan",
+      "status": "running",
+      "enabled": false,
+      "last_modification_date": 1800000000
+    },
+    {
+      "name": "no id"
+    }
+  ]
+}

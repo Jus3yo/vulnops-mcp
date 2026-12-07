@@ -9,7 +9,7 @@ from vulnops_mcp.audit import AuditLog
 from vulnops_mcp.auth import TokenProvider
 from vulnops_mcp.config import Settings, get_settings
 from vulnops_mcp.safety import SafetyGuard
-from vulnops_mcp.tools import azure, meta
+from vulnops_mcp.tools import azure, meta, tenable
 from vulnops_mcp.tools.registry import ToolContext
 
 INSTRUCTIONS = (
@@ -42,4 +42,5 @@ def build_server(
     )
     meta.register(ctx)
     azure.register(ctx)
+    tenable.register(ctx)
     return server

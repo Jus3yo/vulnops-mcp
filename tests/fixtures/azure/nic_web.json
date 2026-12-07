@@ -5,7 +5,7 @@
         "properties": {
           "privateIPAddress": "10.0.0.4",
           "publicIPAddress": {
-            "id": "x"
+            "id": "/subscriptions/11111111-1111-1111-1111-111111111111/resourceGroups/rg-lab/providers/Microsoft.Network/publicIPAddresses/pip-web-01"
           }
         }
       }

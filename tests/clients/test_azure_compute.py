@@ -181,3 +181,17 @@ async def test_run_command_rejects_unknown_command_id() -> None:
     vm = vm_from_arm(load("vm_get.json"))
     with pytest.raises(ValueError, match="Invalid Run Command id"):
         await client().run_command(vm, "RunAnything", ["x"])
+
+
+@respx.mock
+async def test_public_ip_read_and_unreadable_is_skipped() -> None:
+    from tests.azure_mocks import PIPS, WEB_PUBLIC_IP
+
+    mock_lab(respx.mock)
+    c = client()
+    vm = await c.get_vm(FAKE_SUB_A, "rg-lab", "vm-web-01")
+    assert vm.public_ips == [WEB_PUBLIC_IP]
+    respx.get(f"{PIPS}/pip-web-01").mock(return_value=httpx.Response(403, json={}))
+    vm = await c.get_vm(FAKE_SUB_A, "rg-lab", "vm-web-01")
+    await c.aclose()
+    assert vm.has_public_ip is True and vm.public_ips == []

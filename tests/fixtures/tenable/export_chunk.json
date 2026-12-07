@@ -1,0 +1,49 @@
+[
+  {
+    "asset": {
+      "hostname": "vm-web-01",
+      "ipv4": "10.0.0.4",
+      "uuid": "asset-1"
+    },
+    "plugin": {
+      "id": 104743,
+      "name": "TLS 1.0",
+      "cve": [],
+      "vpr": {
+        "score": 2.1
+      },
+      "solution": "Disable TLS 1.0"
+    },
+    "severity": "medium",
+    "state": "OPEN",
+    "first_found": "2026-11-01T00:00:00Z",
+    "last_found": "2026-12-01T00:00:00Z"
+  },
+  {
+    "asset": {
+      "fqdn": "vm-web-01.internal.example",
+      "ipv4": "10.0.0.4"
+    },
+    "plugin": {
+      "id": 97833,
+      "name": "MS17-010",
+      "cve": [
+        "CVE-2017-0144"
+      ],
+      "cvss3_base_score": 8.1,
+      "vpr": {
+        "score": 9.0
+      },
+      "exploit_available": true,
+      "solution": "Patch"
+    },
+    "severity": "critical",
+    "state": "OPEN"
+  },
+  {
+    "asset": {},
+    "plugin": {
+      "id": 5
+    }
+  }
+]

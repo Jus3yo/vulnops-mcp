@@ -1,0 +1,18 @@
+{
+  "scanners": [
+    {
+      "id": 1,
+      "uuid": "00000000-0000-0000-0000-00000000aaaa",
+      "name": "US Cloud Scanner",
+      "type": "managed",
+      "status": "on"
+    },
+    {
+      "id": 7,
+      "uuid": "00000000-0000-0000-0000-00000000bbbb",
+      "name": "lab-internal-scanner",
+      "type": "local",
+      "status": "on"
+    }
+  ]
+}
