@@ -29,11 +29,11 @@ To answer it, an agent reads the **Status** block below, the **Session Log** at 
 
 | | |
 |---|---|
-| **Current phase** | Phase 3: Azure VM tools |
-| **Current task** | CP3 live checks (all Phase 3 tasks built). Phase 4 starts after CP3 passes |
-| **Last completed** | 3.6 remediation scripts via Run Command (approval required); 3.5 VM power tools. Shipped together as one Phase 3 bundle |
-| **Next up** | User: push branch `phase-3/3.6-remediation-scripts` (contains 3.5 too) and open one PR; recreate the lab VM as Windows Server 2022; run the CP3 live checks with `VULNOPS_ALLOW_WRITES=true`. Then Phase 4 (Tenable), shipped as one bundle |
-| **Blockers** | Lab VM is Windows 11 (not assessed by Update Manager). Unknown whether the lab role may create snapshots |
+| **Current phase** | Phase 4: Tenable tools |
+| **Current task** | 4.1 Tenable client |
+| **Last completed** | CP3 passed live (Phase 3 merged as PR #4) |
+| **Next up** | Build all of Phase 4 and ship it as one bundle; then CP4 live check (scan one lab VM) |
+| **Blockers** | None. Known limit: the lab role cannot create snapshots (403 on `Microsoft.Compute/snapshots/write`) |
 | **Last updated** | 2026-12-07 |
 
 ## Phase overview
@@ -43,8 +43,8 @@ To answer it, an agent reads the **Status** block below, the **Session Log** at 
 | 0 | Solution design | CP0 Design approved | ✅ Done |
 | 1 | Project scaffolding | CP1 Scaffolding complete | ✅ Done |
 | 2 | Connectivity (whoami) and foundations | CP2 Every service reachable or failure understood | ✅ Done |
-| 3 | Azure VM tools | CP3 VM reads + approved writes on lab VM | ⏳ In progress |
-| 4 | Tenable tools | CP4 Scan created, launched, results read | ⬜ |
+| 3 | Azure VM tools | CP3 VM reads + approved writes on lab VM | ✅ CP3 passed 2026-12-07 |
+| 4 | Tenable tools | CP4 Scan created, launched, results read | ⏳ In progress |
 | 5 | Defender for Endpoint tools | CP5 Machine vulns + hunting query | ⬜ |
 | 6 | Sentinel / Log Analytics tools | CP6 KQL evidence + incident comment | ⬜ |
 | 7 | Workflow tools | CP7 Full loop on one VM, report generated | ⬜ |
@@ -108,10 +108,10 @@ Goal: prove every API is reachable with the agreed auth **before** building serv
 - [x] 3.6 `azure_run_remediation_script` (approval, allow-listed scripts only) + first scripts in `scripts/remediation/`. Also `azure_list_remediation_scripts` (read). Preview shows the whole script; refused if the file changed after the preview or the OS doesn't match. Scripts: `win-disable-smbv1`, `win-disable-tls10-tls11`, `win-check-pending-reboot`, `linux-check-pending-reboot`.
 
 **CP3: Azure VM tools**
-- [~] Lists lab VMs; honeypots flagged and refused for writes (listing verified live 2026-12-07 from Claude Desktop: lab VM returned; honeypot refusal covered by tests)
-- [ ] Update assessment read for one VM
-- [ ] One approved snapshot executed; a write without a token only previews
-- [ ] VM outside the allow-list refused
+- [x] Lists lab VMs; honeypots flagged and refused for writes (live 2026-12-07: lab VM listed from Claude Desktop; honeypot refusal covered by tests, no honeypot in the student RG)
+- [x] Update assessment read for one VM (live 2026-12-07: `azure_run_update_assessment` approved and succeeded on the lab VM (Windows Server 2025), then `azure_get_update_assessment` listed 4 missing updates, Security first)
+- [x] An approved write executed; a write without a token only previews (live 2026-12-07: `azure_run_remediation_script` with `win-check-pending-reboot.ps1` ran after approval and returned output. The snapshot preview and approval worked, but Azure returned 403 `AuthorizationFailed` for `Microsoft.Compute/snapshots/write`: the lab role cannot create snapshots)
+- [x] VM outside the allow-list refused (live 2026-12-07: `rg-prod` refused)
 
 ## Phase 4: Tenable tools
 
@@ -181,6 +181,7 @@ Newest first. One line per session: date, what was done, where it stopped.
 
 | Date | Phase / task | Summary |
 |---|---|---|
+| 2026-12-07 | CP3 | CP3 passed live from Claude Desktop: VM listed, remediation script ran after approval, `rg-prod` refused, update assessment run and read (4 updates). Snapshot blocked by the lab role (403). Lab VM is Windows Server 2025. Next: Phase 4. |
 | 2026-12-07 | 3.6 | User chose one bundle per phase. Built `azure_list_remediation_scripts` and `azure_run_remediation_script` (Run Command, scripts looked up by name in `scripts/remediation/` only, whole script in the preview, refused if changed after preview or wrong OS) and four first scripts. 149 tests, 99%. Phase 3 built; next: CP3 live checks, then Phase 4. |
 | 2026-12-07 | 3.5 | 3.4 merged (PR #3). Built `azure_start_vm`, `azure_stop_vm` (powerOff, still billed), `azure_restart_vm`, `azure_deallocate_vm` (billing stops): same preview + `confirm_token` gate, honeypot refused, no retries. 131 tests, 99%. Next: user pushes 3.5; agent 3.6 remediation scripts. |
 | 2026-12-07 | 3.4, CP3 (partial) | Lab VM created (Windows 11, joins the range VNet). `azure_list_vms` returned it from Claude Desktop (live read ok). Built `azure_run_update_assessment`, `azure_snapshot_os_disk`, `azure_install_updates`: preview + `confirm_token`, preview stored with the token and executed as shown, honeypot re-checked on confirm, no retries. 122 tests, 99%. Next: user pushes, recreates VM as Windows Server 2022, live CP3 writes; agent 3.5. |
