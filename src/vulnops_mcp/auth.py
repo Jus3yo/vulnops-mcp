@@ -12,11 +12,16 @@ from azure.core.exceptions import ClientAuthenticationError
 from azure.identity.aio import AzureCliCredential
 
 from vulnops_mcp.config import Settings
-from vulnops_mcp.errors import AuthError
+from vulnops_mcp.errors import RESTART, AuthError
 
 ARM_SCOPE = "https://management.azure.com/.default"
 DEFENDER_SCOPE = "https://api.securitycenter.microsoft.com/.default"
 LOG_ANALYTICS_SCOPE = "https://api.loganalytics.io/.default"
+
+AZ_NOT_FOUND_HINT = (
+    "The server can't find the `az` command. Install the Azure CLI, or add its folder (see "
+    f"`which az`) to PATH in the vulnops entry of claude_desktop_config.json, {RESTART}."
+)
 
 
 class TokenProvider(Protocol):
@@ -35,7 +40,9 @@ class AzureCliTokenProvider:
         try:
             token = await self._credential.get_token(scope)
         except ClientAuthenticationError as exc:
-            raise AuthError(str(exc), service=scope) from exc
+            text = str(exc)
+            hint = AZ_NOT_FOUND_HINT if "not found on path" in text.lower() else None
+            raise AuthError(text, service=scope, hint=hint) from exc
         return str(token.token)
 
     async def close(self) -> None:

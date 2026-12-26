@@ -17,7 +17,7 @@ from vulnops_mcp.clients.azure_compute import (
     validate_subscription,
 )
 from vulnops_mcp.clients.base import ApiClient, HeaderFactory
-from vulnops_mcp.errors import UpstreamError
+from vulnops_mcp.errors import NEXT_LINK_HINT, UpstreamError
 
 SENTINEL_API = "2023-02-01"
 STATUSES = ("New", "Active", "Closed")
@@ -126,7 +126,9 @@ class SentinelClient:
                 break
             if urlparse(next_link).hostname != ARM_HOST:
                 raise UpstreamError(
-                    f"Refusing to follow nextLink to {next_link}", service="sentinel"
+                    f"Refusing to follow nextLink to {next_link}",
+                    service="sentinel",
+                    hint=NEXT_LINK_HINT,
                 )
             body = await self._api.get(next_link)
         return [incident_from_arm(i) for i in items[:top] if i.get("name")]

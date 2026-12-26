@@ -29,12 +29,12 @@ To answer it, an agent reads the **Status** block below, the **Session Log** at 
 
 | | |
 |---|---|
-| **Current phase** | Phase 7: Workflow tools |
-| **Current task** | CP7 live check |
-| **Last completed** | 7.1-7.6 workflow tools and `vuln_cycle` prompt (CP6 passed before) |
-| **Next up** | User: push branch `phase-7/workflows`, open one PR; CP7 live check (one full cycle on the lab VM). Then Phase 8 (hardening and release) |
+| **Current phase** | Phase 8: Hardening and release |
+| **Current task** | 8.4 CI green on the release PR |
+| **Last completed** | 8.1-8.3 error hints, redaction, docs (CP7 passed before) |
+| **Next up** | User: review and merge the `phase-8/release` PR. Then, with CI green on `main`, 8.5 tag `v1.0.0` |
 | **Blockers** | None. Known limit: the lab role cannot create snapshots (403), so the plan's snapshot step is refused by Azure |
-| **Last updated** | 2026-12-07 |
+| **Last updated** | 2026-12-25 |
 
 ## Phase overview
 
@@ -47,8 +47,8 @@ To answer it, an agent reads the **Status** block below, the **Session Log** at 
 | 4 | Tenable tools | CP4 Scan created, launched, results read | ✅ CP4 passed 2026-12-07 |
 | 5 | Defender for Endpoint tools | CP5 Machine vulns + hunting query | ✅ CP5 passed 2026-12-07 |
 | 6 | Sentinel / Log Analytics tools | CP6 KQL evidence + incident comment | ✅ CP6 passed 2026-12-07 |
-| 7 | Workflow tools | CP7 Full loop on one VM, report generated | ⏳ In progress |
-| 8 | Hardening and release | CP8 v1.0.0 tagged | ⬜ |
+| 7 | Workflow tools | CP7 Full loop on one VM, report generated | ✅ CP7 passed 2026-12-07 |
+| 8 | Hardening and release | CP8 v1.0.0 tagged | ⏳ In progress |
 
 ---
 
@@ -159,15 +159,16 @@ Uses the path chosen at CP2 (direct API, or Advanced Hunting via Log Analytics).
 - [x] 7.5 `workflows/report.py` + `vulnops_generate_report`: Markdown into `reports/`
 - [x] 7.6 MCP prompt `vuln_cycle` that walks the loop with approval points. Also: Tenable reads take a `history_id` (earlier scan runs) for before/after; approval instructions say an earlier or expired approval never carries over.
 
-**CP7: Workflow loop**
-- [ ] One full scan → triage → remediate → verify cycle on a lab VM
-- [ ] At least one finding verified fixed; report generated
+**CP7: Workflow loop** ✅ passed 2026-12-07
+- [x] One full scan → triage → remediate → verify cycle on a lab VM (live 2026-12-07: `azure_install_updates` approved, 4 missing updates installed, all succeeded, no reboot; then an approved rescan)
+- [x] At least one finding verified fixed; report generated (live 2026-12-07: `vulnops_verify_remediation` showed 1 of 4 Defender CVEs fixed, a High PowerShell CVE. 3 were still open, possibly because Defender lags; the 2 self-signed certificate findings stayed open as expected. `vulnops_generate_report` wrote the report)
+- Note: Claude Desktop's automatic permission check failed for a while during the run ("no verdict"). The audit log showed that those calls never reached the server, so nothing ran. See README, Troubleshooting.
 
 ## Phase 8: Hardening and release
 
-- [ ] 8.1 Error-message review (every failure has a clear hint)
-- [ ] 8.2 Audit log review; redaction test with real-looking secrets
-- [ ] 8.3 Docs complete (README, tool catalog, troubleshooting)
+- [x] 8.1 Error-message review (every failure has a clear hint). Hints depend on the service and status; a change with no clear answer says it may have gone through; unexpected errors are no longer hidden.
+- [x] 8.2 Audit log review; redaction test with real-looking secrets. New `redaction.py`, also applied to error messages and logged URLs; cancelled calls are now recorded.
+- [x] 8.3 Docs complete (README, tool catalog, troubleshooting). `tests/test_docs.py` fails if a tool or setting is missing from the docs.
 - [ ] 8.4 Push to GitHub (D7) so CI runs; all jobs green
 - [ ] 8.5 Tag `v1.0.0`
 
@@ -181,6 +182,7 @@ Newest first. One line per session: date, what was done, where it stopped.
 
 | Date | Phase / task | Summary |
 |---|---|---|
+| 2026-12-25 | CP7, 8.1-8.3 | CP7 recorded as passed (run live 2026-12-07). Every error now has a hint for its service and status; new `redaction.py` covers client secrets, SAS and operation-URL signatures, bare Tenable keys, storage keys and more, in the audit log, error messages and logged URLs; cancelled calls are audited. README rewritten (Mac setup, settings, approval flow, every tool, troubleshooting) and checked against the code by tests. 401 tests, 99%. Next: merge the PR, CI green on `main`, tag `v1.0.0`. |
 | 2026-12-07 | 7.3 fix | CP7 run showed the plan assumed the missing updates close every Defender CVE. The plan now links a CVE to the install step only when Defender's fixing KB is among the missing updates (`kb_links`); others are manual with the fixing KB noted. The report also takes `defender_before_cves` (its first CP7 run said "0 fixed" from Tenable only, while a Defender CVE had closed). 289 tests, 99%. |
 | 2026-12-07 | CP6, 7.1-7.6 | CP6 passed live (160 AzureActivity events for the lab VM; approved incident comment). Built workflow tools: `vulnops_cross_check`, `vulnops_prioritize` (transparent score), `vulnops_plan_remediation`, `vulnops_verify_remediation` (Tenable history runs + Defender before list), `vulnops_generate_report` (Markdown in `reports/`, actions from the audit log) and the `vuln_cycle` prompt. Tightened approval wording after the CP6 re-confirm gap. 285 tests, 99%. Next: CP7 live. |
 | 2026-12-07 | CP5, 6.1-6.4 | CP5 passed live. Built Log Analytics query client and Sentinel incidents client; `sentinel_query_logs`, `sentinel_list_incidents`, `sentinel_get_incident`; approved `sentinel_add_incident_comment` and `sentinel_update_incident`. 247 tests, 99%. Next: CP6 live. |

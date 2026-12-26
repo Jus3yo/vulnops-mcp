@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 from vulnops_mcp import auth
 from vulnops_mcp.clients.azure_compute import parse_resource_id
 from vulnops_mcp.clients.base import ApiClient, HeaderFactory
-from vulnops_mcp.errors import UpstreamError
+from vulnops_mcp.errors import NEXT_LINK_HINT, UpstreamError
 
 _MACHINE_ID_RE = re.compile(r"^[0-9a-fA-F]{40}$")
 _GUID_RE = re.compile(r"^[0-9a-fA-F-]{36}$")
@@ -172,7 +172,9 @@ class DefenderClient:
                 break
             if urlparse(next_link).hostname != self._host:
                 raise UpstreamError(
-                    f"Refusing to follow nextLink to {next_link}", service="defender"
+                    f"Refusing to follow nextLink to {next_link}",
+                    service="defender",
+                    hint=NEXT_LINK_HINT,
                 )
             body = await self._api.get(next_link)
         return items

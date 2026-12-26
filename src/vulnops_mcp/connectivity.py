@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 from vulnops_mcp import auth
 from vulnops_mcp.clients.base import ApiClient
 from vulnops_mcp.config import Settings
-from vulnops_mcp.errors import VulnOpsError
+from vulnops_mcp.errors import UNEXPECTED_HINT, UpstreamError, VulnOpsError
 
 ARM_BASE = "https://management.azure.com"
 LOG_ANALYTICS_BASE = "https://api.loganalytics.io"
@@ -81,7 +81,13 @@ class _Checker:
                 service="arm",
                 status="error",
                 detail=detail,
-                error={"message": f"Configured subscriptions not visible to this login: {missing}"},
+                error={
+                    "message": f"Configured subscriptions not visible to this login: {missing}",
+                    "hint": (
+                        "Check AZURE_SUBSCRIPTION_IDS in .env, that you signed in to the right "
+                        "tenant (`az login --tenant <tenant-id>`), and that you have a role there."
+                    ),
+                },
             )
         if not configured:
             detail["hint"] = "Set AZURE_SUBSCRIPTION_IDS in .env to the subscriptions to manage."
@@ -182,6 +188,9 @@ async def _guard(name: str, check: Callable[[], Awaitable[ServiceCheck]]) -> Ser
         return await check()
     except VulnOpsError as exc:
         return ServiceCheck(service=name, status="error", error=exc.to_dict())
+    except Exception as exc:  # an odd answer from one service must not hide the others
+        error = UpstreamError(f"{type(exc).__name__}: {exc}", service=name, hint=UNEXPECTED_HINT)
+        return ServiceCheck(service=name, status="error", error=error.to_dict())
 
 
 async def run_whoami(

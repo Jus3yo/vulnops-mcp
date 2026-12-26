@@ -1,10 +1,10 @@
 """Append-only JSONL audit log of every tool call. Secrets are redacted before writing."""
 
+import asyncio
 import functools
 import inspect
 import json
 import logging
-import re
 import time
 import uuid
 from collections.abc import Callable
@@ -13,47 +13,11 @@ from pathlib import Path
 from typing import Any, TypeVar, cast
 
 from vulnops_mcp.errors import SafetyRefusalError, VulnOpsError
+from vulnops_mcp.redaction import redact
 
 log = logging.getLogger(__name__)
 
-REDACTED = "[REDACTED]"
-SENSITIVE_KEY_PARTS = (
-    "token",
-    "secret",
-    "password",
-    "passwd",
-    "apikey",
-    "api_key",
-    "accesskey",
-    "access_key",
-    "authorization",
-    "credential",
-)
-SENSITIVE_VALUE_PATTERNS = [
-    re.compile(r"eyJ[\w-]+\.[\w-]+\.[\w-]*"),  # JWT
-    re.compile(r"(accessKey|secretKey)=[^;\s]+", re.IGNORECASE),
-    re.compile(r"Bearer\s+\S+", re.IGNORECASE),
-]
-
 F = TypeVar("F", bound=Callable[..., Any])
-
-
-def redact(value: Any) -> Any:
-    """Recursively redact secrets by key name and by value pattern."""
-    if isinstance(value, dict):
-        return {
-            k: REDACTED
-            if any(p in str(k).lower().replace("-", "_") for p in SENSITIVE_KEY_PARTS)
-            else redact(v)
-            for k, v in value.items()
-        }
-    if isinstance(value, list | tuple):
-        return [redact(v) for v in value]
-    if isinstance(value, str):
-        for pattern in SENSITIVE_VALUE_PATTERNS:
-            value = pattern.sub(REDACTED, value)
-        return value
-    return value
 
 
 def _outcome(result: Any) -> str:
@@ -115,6 +79,11 @@ class AuditLog:
                 call_args = bound_args(*args, **kwargs)
                 try:
                     result = await fn(*args, **kwargs)
+                except asyncio.CancelledError:
+                    # The client gave up waiting. A change may already have been sent, so
+                    # the trail must show the call.
+                    self.record(tool, call_args, "cancelled", _ms(start))
+                    raise
                 except Exception as exc:
                     outcome, err = fail(exc)
                     self.record(tool, call_args, outcome, _ms(start), err)

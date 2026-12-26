@@ -1,5 +1,6 @@
 """Builds the MCP server and registers tool modules. No business logic lives here."""
 
+import logging
 from collections.abc import Callable
 
 import httpx
@@ -32,6 +33,8 @@ def build_server(
         instructions=INSTRUCTIONS,
         log_level=settings.vulnops_log_level.upper(),  # type: ignore[arg-type]
     )
+    # httpx logs every full URL at INFO, and Azure's operation URLs carry a signature.
+    logging.getLogger("httpx").setLevel(logging.WARNING)
     ctx = ToolContext(
         server=server,
         settings=settings,

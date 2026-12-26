@@ -86,7 +86,8 @@ vulnops-mcp/
 │   ├── __main__.py           # entry point (stdio)
 │   ├── server.py             # builds MCPServer, registers tool modules
 │   ├── config.py             # pydantic-settings
-│   ├── errors.py             # error hierarchy
+│   ├── errors.py             # error hierarchy, each error with a hint
+│   ├── redaction.py          # removes secrets from errors, logs and the audit log
 │   ├── auth.py               # credentials (Phase 2)
 │   ├── safety.py / audit.py  # approval, allow-list, honeypot, audit log (Phase 2)
 │   ├── clients/              # one async client per API

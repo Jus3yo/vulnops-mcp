@@ -12,7 +12,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from vulnops_mcp.clients.azure_compute import AzureComputeClient, Vm
-from vulnops_mcp.errors import NotFoundError, SafetyRefusalError, VulnOpsError
+from vulnops_mcp.errors import STALE_PREVIEW_HINT, NotFoundError, SafetyRefusalError, VulnOpsError
 from vulnops_mcp.remediation import get_script, load_catalog, remediation_dir
 from vulnops_mcp.safety import PendingApproval
 from vulnops_mcp.tools.registry import ToolContext
@@ -161,6 +161,7 @@ def register(ctx: ToolContext) -> None:
             raise SafetyRefusalError(
                 f"Subscription {subscription_id} is not in AZURE_SUBSCRIPTION_IDS.",
                 service="safety",
+                hint="Leave subscription_id out to search every configured subscription.",
             )
         return [subscription_id]
 
@@ -561,6 +562,7 @@ def register(ctx: ToolContext) -> None:
                     f"{script.name} changed on disk after the preview. Nothing was run. "
                     "Call again without a token to preview the current version.",
                     service="safety",
+                    hint=STALE_PREVIEW_HINT,
                 )
             result = await client.run_command(
                 _vm_from_preview(gate), approved["command_id"], list(approved["lines"])

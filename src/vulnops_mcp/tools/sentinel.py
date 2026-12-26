@@ -17,7 +17,7 @@ from vulnops_mcp.clients.sentinel import (
     SentinelClient,
     validate_incident_id,
 )
-from vulnops_mcp.errors import SafetyRefusalError
+from vulnops_mcp.errors import STALE_PREVIEW_HINT, SafetyRefusalError
 from vulnops_mcp.safety import PendingApproval
 from vulnops_mcp.tools.registry import ToolContext
 
@@ -286,6 +286,7 @@ def register(ctx: ToolContext) -> None:
                     "The incident changed after the preview, so nothing was updated. Call "
                     "again without a token for a fresh preview.",
                     service="safety",
+                    hint=STALE_PREVIEW_HINT,
                 )
             body = {
                 "etag": approved["etag"],

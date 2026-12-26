@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 
 from vulnops_mcp import auth
 from vulnops_mcp.clients.base import ApiClient, HeaderFactory
-from vulnops_mcp.errors import UpstreamError, VulnOpsError
+from vulnops_mcp.errors import NEXT_LINK_HINT, UpstreamError, VulnOpsError
 
 ARM_BASE = "https://management.azure.com"
 ARM_HOST = "management.azure.com"
@@ -165,7 +165,11 @@ class AzureComputeClient:
             if not next_link:
                 return items
             if urlparse(next_link).hostname != ARM_HOST:
-                raise UpstreamError(f"Refusing to follow nextLink to {next_link}", service="arm")
+                raise UpstreamError(
+                    f"Refusing to follow nextLink to {next_link}",
+                    service="arm",
+                    hint=NEXT_LINK_HINT,
+                )
             body = await self._api.get(next_link)
 
     @staticmethod

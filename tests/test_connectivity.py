@@ -149,3 +149,19 @@ async def test_no_subscriptions_configured_gives_hint_and_discovery_error(
     r2 = await run_whoami(s2, FakeTokens())
     found = r2.services["log_analytics"].detail["workspaces_found"]
     assert found["discovery_error"]["code"] == "AuthorizationFailed"
+
+
+@respx.mock
+async def test_odd_answer_from_one_service_does_not_hide_the_others(settings: Settings) -> None:
+    respx.get(f"{ARM}/subscriptions").mock(return_value=_subs(FAKE_SUB_A, FAKE_SUB_B))
+    respx.post(f"{LA}/v1/workspaces/{FAKE_WORKSPACE}/query").mock(
+        return_value=httpx.Response(200, json={"tables": []})
+    )
+    respx.get(f"{MDE}/api/machines").mock(return_value=httpx.Response(200, json={"value": []}))
+    respx.get(f"{TEN}/session").mock(return_value=httpx.Response(200, json={"username": "s"}))
+    result = await run_whoami(_full(settings), FakeTokens())
+    assert result.overall == "partial"
+    error = result.services["log_analytics"].error
+    assert error is not None
+    assert error["message"].startswith("IndexError")
+    assert error["hint"]

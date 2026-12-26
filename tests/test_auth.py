@@ -57,3 +57,15 @@ async def test_cli_provider_maps_errors_verbatim() -> None:
     p._credential = _BadCred()  # type: ignore[assignment]
     with pytest.raises(AuthError, match="AADSTS65001: consent required"):
         await p.get_token(auth.DEFENDER_SCOPE)
+
+
+async def test_missing_az_command_hints_at_path() -> None:
+    class NoCli(_OkCred):
+        async def get_token(self, scope: str) -> _Tok:
+            raise ClientAuthenticationError("Azure CLI not found on path")
+
+    p = auth.AzureCliTokenProvider()
+    p._credential = NoCli()  # type: ignore[assignment]
+    with pytest.raises(AuthError) as info:
+        await p.get_token(auth.ARM_SCOPE)
+    assert "claude_desktop_config.json" in info.value.hint

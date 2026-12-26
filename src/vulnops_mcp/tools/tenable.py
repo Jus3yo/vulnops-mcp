@@ -11,7 +11,7 @@ from typing import Any
 from vulnops_mcp import auth
 from vulnops_mcp.clients.azure_compute import AzureComputeClient, Vm
 from vulnops_mcp.clients.tenable import EXPORT_SEVERITIES, TenableClient, validate_uuid
-from vulnops_mcp.errors import SafetyRefusalError
+from vulnops_mcp.errors import STALE_PREVIEW_HINT, SafetyRefusalError
 from vulnops_mcp.safety import PendingApproval
 from vulnops_mcp.tools.registry import ToolContext
 from vulnops_mcp.workflows.inventory import lab_vms
@@ -193,6 +193,7 @@ def register(ctx: ToolContext) -> None:
                 f"The {what} changed after the preview, so nothing was done. Call again "
                 "without a token to preview the current state.",
                 service="safety",
+                hint=STALE_PREVIEW_HINT,
             )
 
     @ctx.write_tool("tenable_create_scan")

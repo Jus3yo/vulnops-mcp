@@ -8,7 +8,7 @@ from typing import Any
 
 from vulnops_mcp.clients.azure_compute import AzureComputeClient
 from vulnops_mcp.clients.defender import ISOLATION_TYPES, SCAN_TYPES, DefenderClient
-from vulnops_mcp.errors import SafetyRefusalError
+from vulnops_mcp.errors import STALE_PREVIEW_HINT, SafetyRefusalError
 from vulnops_mcp.safety import PendingApproval
 from vulnops_mcp.tools.registry import ToolContext
 from vulnops_mcp.workflows.defender_scope import LabMachine, find_lab_machine, scope_machines
@@ -211,6 +211,7 @@ def register(ctx: ToolContext) -> None:
                     "The machine this name points to changed after the preview, so nothing "
                     "was done. Call again without a token for a fresh preview.",
                     service="safety",
+                    hint=STALE_PREVIEW_HINT,
                 )
             result = await execute(client, approved)
         return {

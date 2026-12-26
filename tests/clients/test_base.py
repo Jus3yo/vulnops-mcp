@@ -130,3 +130,23 @@ async def test_send_returns_headers_and_put_parses_json() -> None:
     assert response.headers["Location"] == "u"
     assert await c.put("/thing", json={"a": 1}) == {"ok": True}
     await c.aclose()
+
+
+@pytest.mark.parametrize("side_effect", [httpx.Response(503), httpx.ReadTimeout("slow")])
+@respx.mock
+async def test_failed_write_says_it_may_have_gone_through(side_effect: object) -> None:
+    respx.route(url=f"{BASE}/x").mock(side_effect=[side_effect])
+    with pytest.raises(UpstreamError) as info:
+        await _client().post("/x")
+    assert "may or may not have gone through" in info.value.hint
+
+
+@respx.mock
+async def test_non_json_answer_has_a_clear_error() -> None:
+    respx.route(url=f"{BASE}/x").mock(return_value=httpx.Response(200, text="<html>Sign in"))
+    with pytest.raises(UpstreamError, match="Expected JSON but got: <html>") as info:
+        await _client().get("/x")
+    assert "proxy" in info.value.hint
+    with pytest.raises(UpstreamError) as info:
+        await _client().post("/x")
+    assert "may or may not have gone through" in info.value.hint
