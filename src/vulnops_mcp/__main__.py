@@ -8,6 +8,8 @@ import asyncio
 import json
 import sys
 
+from pydantic import ValidationError
+
 from vulnops_mcp.server import build_server
 
 
@@ -26,6 +28,17 @@ async def _whoami() -> None:
 
 
 def main() -> None:
+    try:
+        _run()
+    except ValidationError as exc:  # name the settings, never their values
+        problems = "; ".join(
+            f"{'.'.join(str(p) for p in e['loc']).upper()}: {e['msg']}"
+            for e in exc.errors(include_input=False, include_url=False)
+        )
+        sys.exit(f"Invalid settings: {problems}. Fix them in .env and start again.")
+
+
+def _run() -> None:
     if "--whoami" in sys.argv[1:]:
         asyncio.run(_whoami())
         return

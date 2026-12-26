@@ -4,8 +4,8 @@
 |---|---|
 | Project | `vulnops-mcp`, a custom Model Context Protocol (MCP) server for vulnerability management |
 | Owner | Juseyo (`Jus3yo`) |
-| Status | v0.2, spec agreed 2026-11-25 (CP0 passed) |
-| Last updated | 2026-11-25 |
+| Status | v0.3, spec agreed 2026-11-25; CP0 to CP7 passed, Phase 8 (release) in progress |
+| Last updated | 2026-12-25 |
 | Related | [`PhasedSolutionPlan.md`](../PhasedSolutionPlan.md), [`CLAUDE.md`](../CLAUDE.md), [`docs/BranchingStrategy.md`](BranchingStrategy.md) |
 
 ---
@@ -64,6 +64,7 @@ Vulnerability management in the lab is a manual loop across four consoles: Azure
 | `auth.py` | Gets tokens: `azure-identity` for Microsoft APIs, API keys for Tenable. | Secrets come only from the environment or `.env`. Never logged. |
 | `config.py` | `pydantic-settings` model loaded from env and `.env`. | Fails fast with a clear message when a required setting is missing. |
 | `safety.py` / `audit.py` | Write gating, resource-group allow-list, confirmation tokens, audit trail. | Unit tested to 100%. |
+| `redaction.py` / `errors.py` | Remove anything credential-shaped from text; error types, each with a hint. | Every error message is redacted when it is created. |
 
 ### 2.2 Technology choices
 
@@ -138,7 +139,7 @@ LLM-driven tools that can run commands on a VM or isolate a machine need guard r
 5. **Honeypot skip.** VMs that are lab honeypots or decoys must never be scanned, changed or isolated by this tool. A VM is treated as a honeypot when its name matches `VULNOPS_HONEYPOT_NAME_PATTERNS` (glob list, default `*honeypot*,*hpot*,*decoy*`) or it has the tag `vulnops:skip=true` / `role=honeypot`. Read tools still list them, flagged `honeypot: true`; scan and write tools refuse them with a `SafetyRefusal`. Tenable scan targets are checked against the honeypots' names and IPs (private and public) too. Beyond that, a scan target must be the name or an IP of a non-honeypot VM in the allowed resource groups; ranges and other hosts are refused, and if Azure can't be read the scan is refused (fail closed). Launch re-checks the scan's stored targets.
 6. **Snapshot before change.** Remediation workflows propose an OS disk snapshot (its own approved write) before updates or scripts.
 7. **Command allow-list for run command.** Only scripts in `scripts/remediation/` (reviewed, versioned) can run, chosen by name from the folder listing (never a path). Each needs a `description` / `reboot` / `rollback` header. No free-form shell and no script parameters in v1.
-8. **Audit log.** Every tool call, including previews and refusals, is appended to `logs/audit.jsonl` with timestamp, run ID, tool, sanitized args, outcome and duration. Secrets and tokens are redacted.
+8. **Audit log.** Every tool call, including previews and refusals, is appended to `logs/audit.jsonl` with timestamp, run ID, tool, sanitized args, outcome and duration. Outcomes are `ok`, `approval_required`, `refused`, `error` and `cancelled` (the client gave up waiting; a change may already have been sent). Secrets are redacted by key name and by shape (`redaction.py`): bearer tokens and JWTs, Tenable keys, Entra client secrets, SAS and operation-URL signatures, storage keys, passwords and private keys. The same redaction applies to every error message and to logged URLs.
 9. **Rate limiting and retries.** Clients respect `429` / `Retry-After` and back off exponentially (max 3 retries). Writes are never retried automatically.
 10. **Credentials only go to the service's own host.** Clients send the Azure token only to `management.azure.com` (and the other configured Microsoft endpoints) and Tenable keys only to `TENABLE_BASE_URL`. Links in responses that point anywhere else (next-page links, operation status URLs) are refused.
 
@@ -254,7 +255,7 @@ Each run gets a `run_id` stored in the audit log, so every tool call in one cycl
 
 - **Compact output.** Tools return the fields needed to decide the next step, plus IDs for follow-up calls. Large lists are paged (`limit`, `offset`, default 50) and say how many remain.
 - **Typed models.** Pydantic models per resource (`Vm`, `Finding`, `Machine`, `Incident`). Tools return `model_dump()` dicts, so the MCP SDK produces structured output.
-- **Errors.** Clients raise `VulnOpsError` subclasses (`AuthError`, `PermissionDenied`, `NotFound`, `RateLimited`, `UpstreamError`, `SafetyRefusal`). Tools convert them into a clear message with a hint ("403 from Defender: the app lacks `Vulnerability.Read.All`").
+- **Errors.** Clients raise `VulnOpsError` subclasses (`AuthError`, `PermissionDeniedError`, `NotFoundError`, `RateLimitedError`, `UpstreamError`, `SafetyRefusalError`). Tools convert every failure into one line: type, service, status, the upstream message verbatim (minus secrets) and a hint. The hint depends on the service and status (a Tenable 401 is about API keys, an Azure 401 about `az login`). A change that got no clear answer says it may or may not have gone through. Unexpected exceptions are reported as a probable bug instead of being hidden.
 
 ---
 
@@ -262,7 +263,7 @@ Each run gets a `run_id` stored in the audit log, so every tool call in one cycl
 
 | Level | What | Tools | Gate |
 |---|---|---|---|
-| Unit | config, safety, audit, data shaping, workflows | `pytest` | Always in CI |
+| Unit | config, safety, audit, redaction, data shaping, workflows; README and tool catalog match the registered tools | `pytest` | Always in CI |
 | Client contract | each client against recorded or handwritten API responses | `respx` mocks, fixtures in `tests/fixtures/` | Always in CI |
 | Tool | tools registered, schemas valid, call through `MCPServer.call_tool` with mocked clients | `pytest-asyncio` | Always in CI |
 | Live smoke | `vulnops_whoami` and read-only tools against the real lab | `pytest -m live` | Manual only, never in CI |
@@ -318,4 +319,4 @@ A checkpoint is a go/no-go gate. Work does not move to the next phase until its 
 | D8 | Tenable auth | **Agreed:** operator's own API keys in local `.env`; placeholders only in `.env.example`. |
 | D5 | Tenable credentialed scans | **Agreed (2026-12-07):** non-credentialed only. Missing patches come from Azure Update Manager; no VM admin credentials stored in Tenable. |
 | D6 | Remediation script set | **Agreed for v1:** Windows Update goes through `azure_install_updates`; scripts: disable SMBv1, disable TLS 1.0/1.1, pending-reboot checks (Windows, Linux). The Phase 7 plan maps findings to these scripts; anything else is a manual step. |
-| D7 | GitHub hosting for the repo | Open. Local git repo for now; push to GitHub later so CI runs. |
+| D7 | GitHub hosting for the repo | **Decided:** public repo on GitHub; CI runs on every pull request. No real tenant names, IDs, VM names or IPs in the repo. |

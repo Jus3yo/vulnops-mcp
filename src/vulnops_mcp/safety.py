@@ -20,7 +20,7 @@ from typing import Any
 from pydantic import BaseModel
 
 from vulnops_mcp.config import Settings
-from vulnops_mcp.errors import SafetyRefusalError
+from vulnops_mcp.errors import RESTART, STALE_PREVIEW_HINT, SafetyRefusalError
 
 TOKEN_TTL_SECONDS = 300
 CONFIRM_TOKEN_ARG = "confirm_token"  # noqa: S105 (argument name, not a secret)
@@ -98,6 +98,10 @@ class SafetyGuard:
                 f"{tool} is a write action and the server is read-only "
                 "(VULNOPS_ALLOW_WRITES=false).",
                 service="safety",
+                hint=(
+                    "Only the user can turn writes on: VULNOPS_ALLOW_WRITES=true in .env, "
+                    f"{RESTART}."
+                ),
             )
         self._purge_expired()
         fingerprint = args_fingerprint(args)
@@ -116,12 +120,17 @@ class SafetyGuard:
                 "user and wait for them to approve it again; an earlier approval does not "
                 "carry over to a new preview.",
                 service="safety",
+                hint=STALE_PREVIEW_HINT,
             )
         if grant.tool != tool or grant.fingerprint != fingerprint:
             raise SafetyRefusalError(
                 "confirm_token was issued for a different action or different arguments. "
                 "Nothing was changed.",
                 service="safety",
+                hint=(
+                    "Repeat the call with exactly the arguments of the preview, or get a fresh "
+                    "preview and ask the user to approve it."
+                ),
             )
         return Approved(tool=tool, preview=grant.preview)
 
@@ -139,12 +148,16 @@ class SafetyGuard:
         if not self._allowed_rgs:
             raise SafetyRefusalError(
                 "No resource groups are allowed. Set VULNOPS_ALLOWED_RESOURCE_GROUPS in .env.",
-                service="safety",
+                service="config",
             )
         if not self.is_allowed_resource_group(resource_group):
             raise SafetyRefusalError(
                 f"Resource group '{resource_group}' is not in VULNOPS_ALLOWED_RESOURCE_GROUPS.",
                 service="safety",
+                hint=(
+                    "Use a resource group from vulnops_server_info. Only the user can add one, "
+                    f"in .env, {RESTART}."
+                ),
             )
 
     # ---- honeypots ----------------------------------------------------------------

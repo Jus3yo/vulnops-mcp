@@ -68,8 +68,34 @@ def test_format_error_variants() -> None:
 
     msg = format_error(AuthError("expired", status_code=401, code="InvalidToken", service="arm"))
     assert msg.startswith("AuthError [arm] HTTP 401 InvalidToken: expired Hint: Run `az login`")
-    assert format_error(UpstreamError("boom")) == "UpstreamError: boom"
-    assert format_error(ValueError("bad")) == "ValueError: bad"
+    assert format_error(UpstreamError("boom")).startswith("UpstreamError: boom Hint: ")
+    assert format_error(ValueError("bad")).startswith("ValueError: bad Hint: Correct the input")
+
+
+async def test_unexpected_errors_reach_the_model_with_a_hint(
+    settings: Settings, tmp_path: Path
+) -> None:
+    import pytest
+    from mcp.server.mcpserver.exceptions import ToolError
+
+    from vulnops_mcp.clients.azure_compute import Vm
+
+    ctx = _ctx(settings, tmp_path)
+
+    @ctx.read_tool("demo_bug")
+    async def demo_bug() -> dict[str, Any]:
+        """Hits a bug."""
+        raise KeyError("properties")
+
+    @ctx.read_tool("demo_bad_answer")
+    async def demo_bad_answer() -> dict[str, Any]:
+        """Gets an answer that does not fit the model."""
+        return Vm.model_validate({}).model_dump()
+
+    with pytest.raises(ToolError, match=r"KeyError: 'properties' Hint: This is probably a bug"):
+        await ctx.server.call_tool("demo_bug", {})
+    with pytest.raises(ToolError, match=r"(?s)ValidationError.*Hint: This is probably a bug"):
+        await ctx.server.call_tool("demo_bad_answer", {})
 
 
 async def test_sync_tool_errors_become_tool_errors(settings: Settings, tmp_path: Path) -> None:

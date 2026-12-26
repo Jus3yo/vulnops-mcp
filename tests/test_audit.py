@@ -1,34 +1,17 @@
+import asyncio
 import json
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from vulnops_mcp.audit import REDACTED, AuditLog, redact
+from vulnops_mcp.audit import AuditLog
 from vulnops_mcp.errors import SafetyRefusalError, UpstreamError
+from vulnops_mcp.redaction import REDACTED
 
 
 def _lines(path: Path) -> list[dict[str, Any]]:
     return [json.loads(line) for line in path.read_text().splitlines()]
-
-
-def test_redact_by_key_and_value() -> None:
-    data = {
-        "confirm_token": "abc",
-        "Tenable-Secret-Key": "s",
-        "nested": [{"Authorization": "Bearer xyz"}, "header accessKey=AK1;secretKey=SK1"],
-        "note": "token eyJhbGciOi.eyJzdWIiOi.sig here",
-        "count": 3,
-        "pair": ("Bearer abc", 1),
-    }
-    out = redact(data)
-    assert out["confirm_token"] == REDACTED
-    assert out["Tenable-Secret-Key"] == REDACTED
-    assert out["nested"][0]["Authorization"] == REDACTED
-    assert "AK1" not in out["nested"][1] and "SK1" not in out["nested"][1]
-    assert "eyJ" not in out["note"]
-    assert out["count"] == 3
-    assert out["pair"] == [REDACTED, 1]
 
 
 def test_sync_tool_success_recorded(tmp_path: Path) -> None:
@@ -102,3 +85,20 @@ def test_unwritable_log_does_not_break_tool(tmp_path: Path) -> None:
     blocker.write_text("x")
     log = AuditLog(blocker / "audit.jsonl")  # parent is a file -> OSError
     assert log.wrap("t", lambda: 1)() == 1
+
+
+async def test_cancelled_call_is_still_recorded(tmp_path: Path) -> None:
+    log = AuditLog(tmp_path / "audit.jsonl")
+    started = asyncio.Event()
+
+    async def slow(vm: str) -> None:
+        started.set()
+        await asyncio.Event().wait()
+
+    task = asyncio.create_task(log.wrap("azure_restart_vm", slow)("vm-1"))
+    await started.wait()
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    (entry,) = _lines(log.path)
+    assert (entry["outcome"], entry["args"]) == ("cancelled", {"vm": "vm-1"})

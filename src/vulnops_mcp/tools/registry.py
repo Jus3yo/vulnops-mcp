@@ -10,14 +10,19 @@ import httpx
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
+from pydantic import ValidationError
 
 from vulnops_mcp.audit import AuditLog
 from vulnops_mcp.auth import AzureCliTokenProvider, TokenProvider
 from vulnops_mcp.config import Settings
-from vulnops_mcp.errors import VulnOpsError
+from vulnops_mcp.errors import UNEXPECTED_HINT, VulnOpsError
+from vulnops_mcp.redaction import redact_text
 from vulnops_mcp.safety import SafetyGuard
 
 F = TypeVar("F", bound=Callable[..., Any])
+
+ARGUMENT_HINT = "Correct the input and call the tool again; unchanged it will fail the same way."
+MAX_UNEXPECTED_CHARS = 500
 
 
 def format_error(exc: Exception) -> str:
@@ -32,24 +37,26 @@ def format_error(exc: Exception) -> str:
             parts.append(exc.code)
         text = " ".join(parts) + f": {exc.message}"
         return f"{text} Hint: {exc.hint}" if exc.hint else text
-    return f"{type(exc).__name__}: {exc}"
+    text = redact_text(f"{type(exc).__name__}: {exc}")
+    # A ValidationError here is an upstream answer we could not parse, not a bad argument.
+    if isinstance(exc, ValueError) and not isinstance(exc, ValidationError):
+        return f"{text} Hint: {ARGUMENT_HINT}"
+    return f"{text[:MAX_UNEXPECTED_CHARS]} Hint: {UNEXPECTED_HINT}"
 
 
 def as_tool_errors[G: Callable[..., Any]](fn: G) -> G:
-    """Turn expected failures into ``ToolError`` so the model sees the real message.
+    """Turn failures into ``ToolError`` so the model sees the real message.
 
     Without this the MCP SDK hides any other exception behind a generic
     "Error executing tool" text, which would swallow refusals and upstream errors.
     """
-    expected = (VulnOpsError, ValueError)
-
     if inspect.iscoroutinefunction(fn):
 
         @functools.wraps(fn)
         async def async_wrapper(*args: Any, **kwargs: Any) -> Any:
             try:
                 return await fn(*args, **kwargs)
-            except expected as exc:
+            except Exception as exc:
                 raise ToolError(format_error(exc)) from exc
 
         return cast(G, async_wrapper)
@@ -58,7 +65,7 @@ def as_tool_errors[G: Callable[..., Any]](fn: G) -> G:
     def sync_wrapper(*args: Any, **kwargs: Any) -> Any:
         try:
             return fn(*args, **kwargs)
-        except expected as exc:
+        except Exception as exc:
             raise ToolError(format_error(exc)) from exc
 
     return cast(G, sync_wrapper)

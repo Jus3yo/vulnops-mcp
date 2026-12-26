@@ -98,5 +98,9 @@ def get_script(folder: Path, name: str) -> RemediationScript:
             f"'{name}' is not an allow-listed remediation script. "
             f"Allowed: {', '.join(sorted(scripts)) or 'none'}.",
             service="safety",
+            hint=(
+                "Pick one from azure_list_remediation_scripts. New scripts are reviewed and "
+                "added to scripts/remediation by the user."
+            ),
         )
     return script

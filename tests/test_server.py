@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 
 from vulnops_mcp.config import Settings
@@ -47,3 +49,20 @@ async def test_whoami_tool_uses_cli_provider(
     )
     assert '"overall"' in str(result) or "overall" in str(result)
     assert fake.closed
+
+
+def test_invalid_settings_exit_names_the_setting_not_its_value(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from vulnops_mcp import __main__
+    from vulnops_mcp.config import get_settings
+
+    monkeypatch.chdir(tmp_path)  # no .env here
+    monkeypatch.setenv("VULNOPS_ALLOW_WRITES", "pasted-by-mistake")
+    monkeypatch.setattr("sys.argv", ["vulnops-mcp"])
+    get_settings.cache_clear()
+    with pytest.raises(SystemExit) as info:
+        __main__.main()
+    get_settings.cache_clear()
+    assert "VULNOPS_ALLOW_WRITES" in str(info.value)
+    assert "pasted-by-mistake" not in str(info.value)

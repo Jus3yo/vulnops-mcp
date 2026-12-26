@@ -16,7 +16,7 @@ async def lab_vms(
         raise SafetyRefusalError(
             "Scan targets are checked against your Azure lab VMs, but AZURE_SUBSCRIPTION_IDS "
             "or VULNOPS_ALLOWED_RESOURCE_GROUPS is empty.",
-            service="safety",
+            service="config",
         )
     vms: list[Vm] = []
     for sub in subscriptions:
@@ -32,5 +32,6 @@ async def lab_vms(
                     status_code=exc.status_code,
                     code=exc.code,
                     service="safety",
+                    hint=exc.hint,
                 ) from exc
     return vms
